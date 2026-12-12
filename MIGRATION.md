@@ -247,6 +247,43 @@ ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.SYNCED,  ServerCo
 `ClientIndexManager` 两种引用），所以这一步的推进方式只能是“先定客户端替身，再解服务端”，不再是纯机械搬运。
 本轮已把这批实验整体回退，工程保持在绿灯状态（`MIGRATION.md` 留数字，不留半成品）。
 
+### 4.11 客户端替身层：把“服务端玩法层”解到能编译的关键一步（本轮）
+
+上一节说过：玩法层的文件是**服务端与客户端混写**的（`GunData` 里既有 `IGunOperator` 也有 `ClientIndexManager`）。
+本轮验证了一套可行的解耦方式：**先给客户端类型定“空壳”，再把服务端整体搬进来**。
+
+具体做法（已落在 `wip/server-gameplay` 分支）：
+
+- `client/resource/GunDisplayInstance`（真正的实现 942 行，枪模/瞄具/热成像/音效/动画）→ 空壳类。
+- `client/resource/index/Client{Gun,Ammo,Attachment,AttachmentVariant,SlotAdapter,Block}Index` 与
+  `ClientIndexManager`（6 张索引表 + 4 个 `getAll*` + `getOrCreateGunDisplay`）→ 全部返回空集合 / null。
+- `client/resource/ClientAssetsManager` → 只保留 `getPackInfo(id)`，返回 null（调用方本来就有 null 分支）。
+- 空壳类**不含任何 `net.minecraft.client.*` 类型**，所以专用服务端可以安全加载它们（这是之前
+  `ClientLevel` 崩溃教训的直接应用）。
+
+配合这一层，再补上四个 Forge 概念的原版替身：
+
+| Forge | 本工程替身 | 说明 |
+| --- | --- | --- |
+| `net.minecraftforge.common.util.LazyOptional` | `fabric/port/LazyOptional` | 只保留取值语义（`of/empty/orElse/ifPresent/resolve/invalidate`），Capability 已由 `DataHolderStore` 取代 |
+| `net.minecraftforge.registries.RegistryObject` | `fabric/registry/RegistryEntry` | 同名同义的 `get()/isPresent()/getId()` |
+| `net.minecraftforge.common.util.DirectionProperty` | `EnumProperty<Direction>` | 26.4 把 `DirectionProperty` 整体删掉，统一成 `EnumProperty<Direction>`，`BlockStateProperties.HORIZONTAL_FACING` 不变 |
+| `net.minecraft.Util.make(x, fn)` | 直接两行写法 | 26.4 没有 `net.minecraft.Util` |
+
+**效果**：整块搬入 `api / resource / util / item / entity / block / crafting / inventory / init`（约 500 文件）后，
+编译错误从最初的 **2,320 条** 收敛到 **约 30 个文件、200 条以内**，且集中在这几类：
+
+| 剩余类别 | 处理方式 |
+| --- | --- |
+| `init/ModBlocks`、`ModCreativeTabs`、`ModContainer`、`ModAttributes`（注册器） | 26.4 的 `Item.Properties` 组件化 / `BlockBehaviour.Properties` / 创造模式标签页 API 变化，逐个改注册代码 |
+| `item/*`（`ModernKineticGunItem`、`AmmoItem`…） | 依赖 `DataComponents` 化（`StackData` 已就位，但物品自身的属性要重写） |
+| `block/*`（`AmmoStorageBlockEntity` 等） | `BlockEntity` 与 `Container` 的 26.4 签名变化 |
+| `entity/TargetMinecart`、`EntityKineticBullet` | 实体注册 + 碰撞/粒子调用点 |
+| `advancement`、`api.client.animation.*` | 前者未搬；后者属 M5 |
+
+这批改动保存在分支 **`wip/server-gameplay`**（提交 `5e24d6b`），`master` 保持绿灯可交付。
+**下一轮直接从该分支续**：先修 `init/*` 与 `item/*`（M4 的核心），再回头做 M5 的 `GunDisplayInstance` 真实现。
+
 ## 5. 还没做的部分（按包）
 
 | 包 | 文件数 | 直接 import Forge 的文件 | 主要卡点 |
@@ -282,7 +319,7 @@ ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.SYNCED,  ServerCo
 | M1（已完成） | 工具链 + 入口 + 注册/网络/配置三件套 | 26.4 服务端能加载，jar 能出 |
 | M2（已完成，24/40） | 10 条 C2S + 10 条事件 S2C + 事件总线 + `/tacz status` | `/tacz status` 显示 24/40 |
 | M2.5（已完成） | 可在玩法层之前做的全做完了：时间戳同步（id 29/30）、`ServerMessageLevelUp`(17)、**`entity/sync` 同步框架 + `ServerMessageUpdateEntityData`(21)** | `/tacz status` 显示 24/40 与 9 个同步 key |
-| M3（推进中） | 批量改写器 + LuaJ 依赖 + `StackData`（`getOrCreateTag` 的组件替身，已验收）→ 已接前置 ForgeConfigAPIPort（配置层完工）、事件总线 `post` 语义对齐、LuaJ/Commons-Math3 补齐 | `/tacz nbt` 自检通过；310 文件实测 2,320 错已归因为 4 个根因 |
+| M3（推进中，分支 `wip/server-gameplay`） | 批量改写器 + LuaJ 依赖 + `StackData`（`getOrCreateTag` 的组件替身，已验收）→ 已接前置 ForgeConfigAPIPort（配置层完工）、事件总线 `post` 语义对齐、LuaJ/Commons-Math3 补齐 | `/tacz nbt` 自检通过；310 文件实测 2,320 错已归因为 4 个根因 |
 | M4 | DataComponents 化的枪械数据载体 + `item/` 重写 | 能拿到枪、能读改装数据（无渲染） |
 | M5 | 移植 `simplebedrockmodel`（或改用 GeckoLib 4 的 26.4 版本） | 枪模能被渲染出来 |
 | M6 | 第一人称渲染 + 射击/后坐力/换弹状态机 | 能开枪 |
