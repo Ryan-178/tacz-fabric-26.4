@@ -74,7 +74,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.loadAdditional(tag);
         if (tag.contains(OWNER_TAG)) {
-            this.owner = NbtUtils.readGameProfile(tag.getCompoundOrEmpty(OWNER_TAG));
+            this.owner = NbtUtils.readGameProfile(tag.getCompound(OWNER_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new));
         }
         if (tag.contains(CUSTOM_NAME_TAG)) {
             this.name = Component.Serializer.fromJson(tag.getStringOr(CUSTOM_NAME_TAG, ""));

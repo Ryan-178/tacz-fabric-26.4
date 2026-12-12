@@ -63,11 +63,11 @@ public class AmmoStorageBlockItem extends BlockItem {
         ListTag entries = blockEntityTag.getList(ENTRIES_TAG, Tag.TAG_COMPOUND);
         List<AmmoStorageTooltip.Entry> mergedEntries = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
-            CompoundTag entryTag = entries.getCompoundOrEmpty(i);
+            CompoundTag entryTag = entries.getCompound(i).orElseGet(net.minecraft.nbt.CompoundTag::new);
             if (!entryTag.contains(STACK_TAG)) {
                 continue;
             }
-            ItemStack entryStack = ItemStack.of(entryTag.getCompoundOrEmpty(STACK_TAG));
+            ItemStack entryStack = ItemStack.of(entryTag.getCompound(STACK_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new));
             long count = entryTag.getLongOr(COUNT_TAG, 0L);
             if (entryStack.isEmpty() || count <= 0) {
                 continue;

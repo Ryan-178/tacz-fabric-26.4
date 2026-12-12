@@ -62,7 +62,7 @@ public record LuaNbtAccessor(CompoundTag nbt) {
         if (!nbt.contains(key)) {
             return null;
         }
-        return from(nbt.getCompoundOrEmpty(key));
+        return from(nbt.getCompound(key).orElseGet(net.minecraft.nbt.CompoundTag::new));
     }
 
     public void putInt(String key, int value) {

@@ -32,7 +32,7 @@ public class AttachmentsTagManager extends SimplePreparableReloadListener<Map<Id
 
     public AttachmentsTagManager() {
         this.gson = CommonAssetsManager.GSON;
-        this.markerName = MarkerManager.getMarker("AllowTagManager");
+        this.markerName = "";
         this.fileToIdConverter = FileToIdConverter.json("tacz_tags/attachments");
     }
 

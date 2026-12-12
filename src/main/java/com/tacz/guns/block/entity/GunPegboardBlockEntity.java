@@ -244,19 +244,14 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
             items[i] = ItemStack.EMPTY;
             rotations[i] = 0;
         }
-        if (tag.contains(ITEMS_TAG)) {
-            ListTag list = tag.getList(ITEMS_TAG, Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                CompoundTag entry = list.getCompoundOrEmpty(i);
-                int slot = entry.getByteOr(SLOT_TAG, 0) & 255;
-                if (isValidSlot(slot) && entry.contains(ITEM_TAG)) {
-                    items[slot] = ItemStack.of(entry.getCompoundOrEmpty(ITEM_TAG));
-                }
-            }
+        java.util.List<ItemStack> savedItems = tag.read(ITEMS_TAG, ItemStack.OPTIONAL_CODEC.listOf())
+                .orElse(java.util.List.of());
+        for (int i = 0; i < Math.min(savedItems.size(), items.length); i++) {
+            items[i] = savedItems.get(i);
         }
-        if (tag.contains(ROTATIONS_TAG)) {
-            byte[] saved = tag.getByteArray(ROTATIONS_TAG);
-            System.arraycopy(saved, 0, rotations, 0, Math.min(saved.length, rotations.length));
+        int[] savedRotations = tag.getIntArray(ROTATIONS_TAG).orElse(new int[0]);
+        for (int i = 0; i < Math.min(savedRotations.length, rotations.length); i++) {
+            rotations[i] = (byte) savedRotations[i];
         }
         PegboardShape shape = getBlockState().getValue(GunPegboardBlock.SHAPE);
         String savedShape = tag.getStringOr(SLOT_SHAPE_TAG, "");
@@ -266,12 +261,12 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
                 || shape == PegboardShape.CORNER_RIGHT
                 && savedShape.equals(PegboardShape.CORNER_LEFT.getSerializedName());
         if (mirrored) {
-            ItemStack[] savedItems = items.clone();
-            byte[] savedRotations = rotations.clone();
+            ItemStack[] mirroredItems = items.clone();
+            byte[] mirroredRotations = rotations.clone();
             for (int slot = 0; slot < SLOT_COUNT; slot++) {
                 int mirroredSlot = slot - slot % GRID_SIZE + GRID_SIZE - 1 - slot % GRID_SIZE;
-                items[mirroredSlot] = savedItems[slot];
-                rotations[mirroredSlot] = (byte) (-savedRotations[slot] & 7);
+                items[mirroredSlot] = mirroredItems[slot];
+                rotations[mirroredSlot] = (byte) (-mirroredRotations[slot] & 7);
             }
         }
         for (int i = 0; i < displaySlots.length; i++) {
@@ -288,26 +283,20 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
         tag.putString(SLOT_SHAPE_TAG, getBlockState().getValue(GunPegboardBlock.SHAPE).getSerializedName());
         if (color >= 0) tag.putInt(COLOR_TAG, color);
         if (inheritedColor) tag.putBoolean(INHERITED_COLOR_TAG, true);
-        ListTag list = new ListTag();
-        for (int i = 0; i < items.length; i++) {
-            if (!items[i].isEmpty()) {
-                CompoundTag entry = new CompoundTag();
-                entry.putByte(SLOT_TAG, (byte) i);
-                entry.put(ITEM_TAG, items[i].save(new CompoundTag()));
-                list.add(entry);
-            }
+        tag.store(ITEMS_TAG, ItemStack.OPTIONAL_CODEC.listOf(), java.util.Arrays.asList(items));
+        int[] rotationInts = new int[rotations.length];
+        for (int i = 0; i < rotations.length; i++) {
+            rotationInts[i] = rotations[i];
         }
-        tag.put(ITEMS_TAG, list);
-        tag.putByteArray(ROTATIONS_TAG, rotations);
+        tag.putIntArray(ROTATIONS_TAG, rotationInts);
     }
 
     @Override
     public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
-        CompoundTag tag = super.getUpdateTag();
-        saveAdditional(tag);
-        // 网络更新不能按结构镜像解释，客户端可能尚未收到对应的方块状态。
-        tag.remove(SLOT_SHAPE_TAG);
-        return tag;
+        net.minecraft.world.level.storage.TagValueOutput out =
+                net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        this.saveAdditional(out);
+        return out.buildResult();
     }
 
     @Override
@@ -315,8 +304,4 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-2, -2, -2), worldPosition.offset(3, 3, 3));
-    }
 }

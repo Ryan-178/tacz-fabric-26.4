@@ -151,10 +151,10 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
                 return InteractionResult.PASS;
             }
             toggleLockFromInteraction(level, pos, state);
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         if (state.getValue(LOCKED)) {
-            return held.isEmpty() || holdingGun ? InteractionResult.sidedSuccess(level.isClientSide()) : InteractionResult.PASS;
+            return held.isEmpty() || holdingGun ? InteractionResult.SUCCESS : InteractionResult.PASS;
         }
 
         int slot = GunDisplayCaseSlotHelper.getSlot(state, pos, hit.getLocation());

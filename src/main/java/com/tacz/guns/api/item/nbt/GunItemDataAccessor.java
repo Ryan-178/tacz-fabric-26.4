@@ -233,7 +233,7 @@ public interface GunItemDataAccessor extends IGun {
         CompoundTag nbt = StackData.getOrCreateTag(gun);
         String key = GUN_ATTACHMENT_BASE + type.name();
         if (nbt.contains(key)) {
-            CompoundTag allItemStackTag = nbt.getCompoundOrEmpty(key);
+            CompoundTag allItemStackTag = nbt.getCompound(key).orElseGet(net.minecraft.nbt.CompoundTag::new);
             if (allItemStackTag.contains("tag")) {
                 return allItemStackTag.getCompoundOrEmpty("tag");
             }
@@ -270,7 +270,7 @@ public interface GunItemDataAccessor extends IGun {
         CompoundTag nbt = StackData.getOrCreateTag(gun);
         String key = GUN_ATTACHMENT_BASE + type.name();
         if (nbt.contains(key)) {
-            return ItemStack.of(nbt.getCompoundOrEmpty(key));
+            return ItemStack.of(nbt.getCompound(key).orElseGet(net.minecraft.nbt.CompoundTag::new));
         }
         return ItemStack.EMPTY;
     }

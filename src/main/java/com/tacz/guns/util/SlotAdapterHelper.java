@@ -28,7 +28,7 @@ public final class SlotAdapterHelper {
             return;
         }
         CompoundTag root = StackData.getOrCreateTag(holder);
-        CompoundTag adapters = root.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);
+        CompoundTag adapters = root.getCompound(SLOT_ADAPTERS_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new);
         adapters.putString(slotKey(type), adapterId.toString());
         root.put(SLOT_ADAPTERS_TAG, adapters);
     }
@@ -42,7 +42,7 @@ public final class SlotAdapterHelper {
         if (root == null || !root.contains(SLOT_ADAPTERS_TAG)) {
             return null;
         }
-        CompoundTag adapters = root.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);
+        CompoundTag adapters = root.getCompound(SLOT_ADAPTERS_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new);
         String key = slotKey(type);
         if (!adapters.contains(key)) {
             return null;
@@ -58,7 +58,7 @@ public final class SlotAdapterHelper {
         if (root == null || !root.contains(SLOT_ADAPTERS_TAG)) {
             return;
         }
-        CompoundTag adapters = root.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);
+        CompoundTag adapters = root.getCompound(SLOT_ADAPTERS_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new);
         adapters.remove(slotKey(type));
         if (adapters.isEmpty()) {
             root.remove(SLOT_ADAPTERS_TAG);

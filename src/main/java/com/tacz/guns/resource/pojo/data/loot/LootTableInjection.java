@@ -30,10 +30,10 @@ public record LootTableInjection(List<Identifier> lootTables, LootTable lootTabl
         List<Identifier> lootTables = new ArrayList<>();
         if (object.has("loot_tables")) {
             for (JsonElement table : GsonHelper.getAsJsonArray(object, "loot_tables")) {
-                lootTables.add(new Identifier(GsonHelper.convertToString(table, "loot table")));
+                lootTables.add(Identifier.fromNamespaceAndPath(GsonHelper.convertToString(table, "loot table")));
             }
         } else if (object.has("loot_table")) {
-            lootTables.add(new Identifier(GsonHelper.getAsString(object, "loot_table")));
+            lootTables.add(Identifier.fromNamespaceAndPath(GsonHelper.getAsString(object, "loot_table")));
         } else {
             throw new JsonParseException("Loot injection " + fileId + " must define loot_table or loot_tables");
         }

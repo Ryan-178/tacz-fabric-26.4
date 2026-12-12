@@ -32,7 +32,7 @@ public class RecipeFilterManager extends SimplePreparableReloadListener<Map<Iden
 
     public RecipeFilterManager() {
         this.gson = CommonAssetsManager.GSON;
-        this.markerName = MarkerManager.getMarker("RecipeFilter");
+        this.markerName = "";
         this.fileToIdConverter = FileToIdConverter.json("recipe_filters");
     }
 

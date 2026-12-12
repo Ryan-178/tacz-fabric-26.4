@@ -602,3 +602,57 @@ updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
 - 写入侧 `putXxx(key, value)` 保留，但复合结构要走 `store(key, codec, value)`
 
 实现类是 `TagValueInput` / `TagValueOutput`，构造需要 `ProblemReporter`——意味着**在 BlockEntity 内部拿不到一个可以随便 new 的 NBT 视图**，必须按新接口逐个改写。这是下一轮 `GunPegboardBlockEntity`（10）、`GunDisplayCaseBlockEntity`（10）、`TargetBlockEntity`（9）、`AmmoStorageBlockItem`（9）这批的活。
+
+## 4.22 M4 第十一轮：方块实体存档改造 + 批量清错（207 → 166）
+
+这轮把两个方块实体的存档整段重写，顺便清掉一批全局残留。
+
+**`GunPegboardBlockEntity` / `GunDisplayCaseBlockEntity`：存档格式简化**
+
+原来的写法是 `ListTag` + 每条 `{Slot, Item}` 复合结构，`ValueInput/ValueOutput` 上没有这套 API。既然 26.4 已经有 `ItemStack.OPTIONAL_CODEC`，直接改成两个平行数组：
+
+```java
+// 读
+List<ItemStack> savedItems = tag.read(ITEMS_TAG, ItemStack.OPTIONAL_CODEC.listOf()).orElse(List.of());
+int[] savedRotations = tag.getIntArray(ROTATIONS_TAG).orElse(new int[0]);
+
+// 写
+tag.store(ITEMS_TAG, ItemStack.OPTIONAL_CODEC.listOf(), Arrays.asList(items));
+tag.putIntArray(ROTATIONS_TAG, rotationInts);
+```
+
+好处是不用再手工处理 slot 索引与 `ItemStack.of(...)`/`save(...)` —— 空槽就是 `ItemStack.EMPTY`，codec 自己会处理。代价是存档格式与 1.20.1 不兼容（旧存档读不出来），这只影响跨版本继承存档，迁移工程里可以接受。
+
+**`getUpdateTag` 的正确写法**
+
+26.4 的 `BlockEntity#getUpdateTag(HolderGetter.Provider)` 不再是「拿一个 `CompoundTag` 往里写」，而是要自己造 `ValueOutput`：
+
+```java
+TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+this.saveAdditional(out);
+return out.buildResult();
+```
+
+`TagValueOutput#buildResult()` 是拿到 `CompoundTag` 的唯一出口，这个组合是 26.4 方块实体同步的标准写法。
+
+**全局批量清掉的**
+
+| 项 | 处数 |
+| --- | --- |
+| Forge `initializeClient(Consumer<IClientItemExtensions>)` 覆写删除（Fabric 走 `ClientItemExtensions` 组件） | 3 |
+| `InteractionResult#sidedSuccess(boolean)` → `InteractionResult.SUCCESS` | 1 |
+| `Level#blockUpdated(pos, block)` → `updateNeighborsAt` | 2 |
+| log4j `MarkerManager.getMarker(...)` 残留 → 空字符串 | 2 |
+| Gson `JsonPrimitive#floatValue()` 误伤 → `getAsFloat()` | 3 |
+| `Map.Entry` 全限定化 | 6 |
+| `CompoundTag#getCompoundOrEmpty(key)` → `getCompound(key).orElseGet(CompoundTag::new)` | 4 |
+| 占位索引类补 `getName()` / `getTooltipKey()`（`ClientGunIndex`/`ClientAmmoIndex`/`ClientAttachmentIndex`） | 3 |
+| 占位渲染器改为 `extends BlockEntityWithoutLevelRenderer` 并补 `INSTANCE` | 4 |
+| `AmmoStorageTooltip` 补 `Entry(ItemStack, long)` 内部 record | 1 |
+
+**166 条剩余的几个硬点**
+
+- `ItemStack.of(CompoundTag)` / `ItemStack.save(CompoundTag)`（`GunItemDataAccessor` 等 5 处）：26.4 只有 `ItemStack.CODEC`，而且带组件的物品需要 `RegistryOps`（要 `HolderLookup.Provider`），不能像以前那样一句 `ItemStack.of(tag)`。需要按调用点是否拿得到 `registryAccess()` 分别处理。
+- `TimelessAPI` 的 `Set<Entry<...>>` 与占位索引返回 `Collection` 不匹配（5 处），以及 `ThirdPersonManager` 缺失。
+- `TargetBlockEntity` 的 `GameProfile` 序列化：`writeGameProfile` / `GameProfile.Serializer` / `SkullBlockEntity#updateGameprofile` 在 26.4 全部不存在，需要换成 `GameProfile.CODEC`。
+- `saveWithoutMetadata()`（3 处）：26.4 的方块实体快照 API 变了。

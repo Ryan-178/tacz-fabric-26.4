@@ -1,7 +1,12 @@
 package com.tacz.guns.inventory.tooltip;
 
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 
-/** 移植占位：1.20.1 的物品 tooltip 组件，M6 接入 26.4 的 TooltipProvider 后再补渲染。 */
-public record AmmoStorageTooltip() implements TooltipComponent {
+import java.util.List;
+
+/** 移植占位：弹药箱 tooltip 的合并条目，M6 接入渲染时再补绘制。 */
+public record AmmoStorageTooltip(List<Entry> entries) implements TooltipComponent {
+    public record Entry(ItemStack stack, long count) {
+    }
 }
