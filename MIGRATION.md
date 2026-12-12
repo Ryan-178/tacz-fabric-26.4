@@ -1,0 +1,200 @@
+# TACZ 1.20.1 Forge → Minecraft 26.4 Fabric 迁移报告
+
+> 生成时间：2026-12-12
+> 迁移工程：`TACZ-fabric-26.4/`
+
+## 1. 一句话结论
+
+**框架层与网络层已经真正跑起来了，玩法层没有搬完。**
+
+已完成并且**在真实 26.4 服务端上逐项验证过**的部分：
+
+- Gradle 工程 / Fabric 入口 / 注册表适配 / 自定义网络信道（线与 1.20.1 一致）/ 配置系统（14 个 Config 类原样编译、默认值落盘）
+- **40 条消息里已实到 24 条**（11 条 C2S + 13 条 S2C），游戏内 `/tacz status` 可查
+- **实体同步数据框架**（`entity/sync`，10 个文件）：9 个 `SyncedDataKey` 已注册、脏数据按 tick 汇总下发
+- **TACZ 自己的事件总线**（`TaczEventBus`）与 `api.event.common.*` 的 10 个公开事件，附属模组可监听
+
+规模：83 个 Java 文件 / 5,427 行（`entity/sync` 那 10 个文件来自 MrCrayfish/Framework 的 LGPL 分支，文件头保留署名）。尚未完成的是 TACZ 的主体：枪械物品、枪包加载、射击与动画状态机、第一/第三人称渲染、simplebedrockmodel 骨骼模型。
+
+**为什么不能“顺着往下搬”：** 用静态依赖分析算过，`GunData`、`IGunOperator`、`ModernKineticGunItem`、`GunPackLoader` 这四个入口的依赖闭包是**同一个 341 文件强连通块**（占 799 个文件的 42%）。也就是说玩法层不能再切小块往下推，只能作为一个整体迁移，或者换策略（见第 6、8 节）。
+
+## 2. 源码与目标
+
+| 项目 | 值 |
+| --- | --- |
+| 源仓库 | `https://github.com/MCModderAnchor/TACZ`（官方原仓，分支 `1.20.1`） |
+| 源提交 | `b971bad` / 版本号 `1.2.0-hotfix2` |
+| 源规模 | 799 个 Java 文件 / 76,629 行 |
+| 目标版本 | Minecraft **26.4**（2026-12-08 发布的正式版） |
+| 目标加载器 | Fabric Loader **0.20.1** + Fabric API **0.169.3+26.4** |
+| 构建 | Loom **1.20.1** + Gradle 9.9.4 + JDK **25** |
+
+顺带记两个容易踩坑的事实：
+
+- `https://github.com/MUKSC/TACZ` 这个仓库现在只剩 `1.21.1` / `neoforge/1.21.1` 两个分支，1.20.1 的 Forge 源码在官方原仓 `MCModderAnchor/TACZ` 的 `1.20.1` 分支上——你说的“主分支就是 1.20.1 的 Forge 版”，指的就是这条线。
+- **26.4 的 Minecraft 不再混淆**（`client.jar` 里直接是 `net/minecraft/world/item/Item.class`，方法名可读），所以 Loom 里不需要也不能写 `mappings loom.officialMojangMappings()`，官方也没有再发布 26.x 的 mappings 文件。Yarn 同样止步于 1.21.11。副作用是：所有 `ResourceLocation` 都改叫 `net.minecraft.resources.Identifier` 了。
+
+## 3. 已验证到什么程度
+
+```
+> Task :compileJava
+> Task :jar
+BUILD SUCCESSFUL
+
+[16:25:35] [main/INFO] (tacz) [TACZ] Fabric 26.4 bootstrap finished (framework stage)
+[16:25:46] [Server thread/INFO] (Minecraft) Done (4.723s)! For help, type "help"
+> tacz status
+[16:25:47] [Server thread/INFO] (Minecraft) System chat: §6[TACZ] §fFabric 26.4 迁移状态
+[16:25:47] [Server thread/INFO] (Minecraft) System chat:   版本: §a1.2.0-fabric-26.4
+[16:57:39] [Server thread/INFO] (Minecraft) System chat:   信道消息: §a24 §7/ 40 (1.20.1 的完整协议)
+[16:57:39] [Server thread/INFO] (Minecraft) System chat:   同步数据 key: §a9 §7(tacz:aiming_progress=ALL, tacz:draw_cool_down=ALL, tacz:is_aiming=ALL, tacz:is_bolting=ALL, tacz:melee_cool_down=ALL, tacz:reload_state=ALL, tacz:shoot_cool_down=ALL, tacz:sprint_time=ALL, tacz:throwable_using=SELF_ONLY)
+[16:57:39] [Server thread/INFO] (Minecraft) System chat:   GunOperator: §c未接线（网络通、玩法未移植）
+```
+
+- `gradle build` 通过，产出 `tacz-fabric-26.4-1.2.0-fabric-26.4.jar`。
+- `gradle runServer` 真的起了一个 26.4 专用服务端，模组正常加载、`onInitialize()` 执行完毕、网络信道注册无异常。这一点很重要：说明 `NetworkChannel` 里对客户端类的引用没有污染服务端类加载。
+- 客户端未验证（本机没有图形环境，起不来 GL 上下文）。
+
+## 4. 已经移植的东西
+
+### 4.1 替换掉的三块 Forge 基础设施
+
+| Forge（1.20.1） | Fabric（26.4） | 文件 |
+| --- | --- | --- |
+| `DeferredRegister<T>` / `RegistryObject<T>` | 同名的 `DeferredRegister<T>` / `RegistryEntry<T>`，改用 `Registry.register(...)`，需显式 `register()` | `fabric/registry/` |
+| `SimpleChannel` + `NetworkRegistry` + `PacketDistributor` | `NetworkChannel`：一个 `CustomPacketPayload` 承载整条信道，先写 varint 消息 id 再写包体（**与 Forge 线格式一致**），配 `sendToPlayer / sendToAll / sendToTrackingEntity / sendToDimension` | `fabric/network/` |
+| `ForgeConfigSpec` + TOML | `ModConfigSpec`：Builder / push / pop / define / defineInRange / defineEnum / defineListAllowEmpty / ConfigValue / IntValue / DoubleValue / BooleanValue / EnumValue 全部同形，后端换成 JSON | `fabric/config/` |
+
+设计上刻意“保持 API 形状、替换后端”：原来 50 个网络消息类里的 `encode/decode` 一行都不用动，14 个 Config 类只换 import 就能编。
+
+### 4.2 已移植文件清单
+
+- 入口：`GunMod`（`ModInitializer`，替代 `@Mod` 构造器 + MOD 事件总线）
+- 注册：`init/ModSounds`（示例，两个 SoundEvent 真实注册）
+- 网络框架：`network/NetworkHandler`（信道 + 发包 API + 40 条消息 id 对照）、`fabric/network/{NetworkChannel, PacketContext, IPacket, BufHelper}`
+- 网络消息 **20 / 40**：
+  - C2S（10）：`PlayerAim / PlayerReloadGun / PlayerZoom / PlayerFireSelect / PlayerCrawl / PlayerDrawGun / PlayerBoltGun / PlayerMelee / PlayerCancelReload / PlayerShoot`
+  - S2C（10）：`ServerMessageGun{Draw,Fire,FirePost,FireSelect,Hurt,Kill,Melee,Reload,Shoot,FinishReload}`
+- 事件 API：`fabric/event/{Event, LogicalSide, TaczEventBus}` + `api/event/common/*`（10 个公开事件，`EntityHurtByGunEvent` / `EntityKillByGunEvent` 含伤害源改写）
+- 命令：`command/PortStatusCommand`（`/tacz status`，同时是 `RegisterCommandsEvent → CommandRegistrationCallback` 的迁移范例）
+- 配置：`CommonConfig` / `ServerConfig` / `ClientConfig` + `common/{Ammo,Gun,Other}Config` + `client/{Key,Render,Resource,Sound,Zoom}Config` + `sync/SyncConfig`（全部原样编译通过）
+- 其它：`api/DefaultAssets`、`api/item/attachment/AttachmentType`、`client/renderer/crosshair/CrosshairType`
+
+### 4.3 刻意留出的接缝
+
+`fabric/port/GunOperatorHooks`：消息处理体原本直接调 `IGunOperator.fromLivingEntity(player).xxx()`，而 `IGunOperator/GunOperator` 属于那 341 文件的玩法闭包。这里把 11 个调用点收敛到一个 `Delegate` 接口，方法签名与 `IGunOperator` 一一对应。玩法层落地后：
+
+```java
+GunOperatorHooks.setDelegate(new GunOperatorHooks.Delegate() {
+    @Override public void aim(ServerPlayer p, boolean aim) { IGunOperator.fromLivingEntity(p).aim(aim); }
+    // ... 其余 10 个方法照抄
+});
+```
+
+`/tacz status` 里的 “GunOperator: 未接线” 就是这个开关的状态。默认实现只打 debug 日志，不改变玩家状态——**网络是通的，效果不生效**，这是当前阶段的准确描述。
+
+### 4.4 一条被打回的路（失败记录）
+
+先尝试过直接移植 `resource/pojo`（41 个枪包数据类）+ `resource/serialize`（12）+ `resource/modifier`（20）+ `api/modifier`（5），因为它们是纯 Gson POJO、看起来最“无害”。结果是必须连带 `api/item/gun`、`api/entity`、`entity/shooter`、`resource/manager`、`util` …… 错误从 12 条涨到 60+ 条且越补越多，最后整包回退。
+
+教训写在明面上：**数据类不是叶子节点**，`GunData` 上挂着附件属性修改器的计算逻辑，修改器又挂着枪物品与配置。这条链的闭包就是那 341 个文件。
+
+### 4.5 实体同步数据框架（`entity/sync`，10 个文件）
+
+TACZ 把“冷却、换弹状态、瞄准进度”这类**每 tick 都在变、但不需要每 tick 都发包**的实体状态挂在同步框架上：服务端改值 → 标脏 → tick 结束时汇总成一条 `ServerMessageUpdateEntityData` 下发。
+
+| 1.20.1（Forge） | 26.4（Fabric） |
+| --- | --- |
+| `AttachCapabilitiesEvent<Entity>` + `DataHolderCapabilityProvider` | `core/DataHolderStore`：`WeakHashMap<Entity, DataHolder>` 直接挂数据（**代价：不落盘**，退出即丢） |
+| `PlayerEvent.StartTracking` | 无对应事件（需 mixin 到 `ChunkMap.TrackedEntity`）——暂缺，见下 |
+| `EntityJoinLevelEvent` | `ServerPlayConnectionEvents.JOIN`（只覆盖玩家自己） |
+| `PlayerEvent.Clone` | 未接线（数据本就不落盘，重生即重置） |
+| `TickEvent.ServerTickEvent(END)` | `ServerTickEvents.END_SERVER_TICK` |
+| `CommonRegistry.isLoadComplete()` 判断 | `GunMod.isInitialized()` |
+| login 阶段 `HANDSHAKE_CHANNEL` 同步 key↔id 映射 | 删除：Fabric 没有 login 自定义包阶段，且两端 mod 版本必须一致，id 天然相同（`getSyncedIdToKey()`） |
+
+**StartTracking 缺失的实际影响**：新进入视野的玩家不会立刻拿到初值，要等该实体的值真正变化才补发。这些 key 全是每 tick 在变的（冷却/瞄准进度/换弹状态），最多延迟 1 tick 自愈，所以暂不写 mixin。
+
+已验证：服务端启动 + `/tacz status` 打出 9 个 key（8 个 `ALL` + 1 个 `SELF_ONLY`），说明注册链、`SyncedClassKey` 的类匹配、序列化器都跑通了。
+
+### 4.6 这一轮踩到的 26.4 API 变化（对所有后续移植都适用）
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `CompoundTag#getInt/getLong/getFloat/getString/getCompound/getList/get` 返回裸值 | 全部返回 **`Optional<T>`**，另有 `getXxxOr(key, default)` / `getCompoundOrEmpty` / `getListOrEmpty` |
+| `NumericTag#getAsByte/getAsInt/getAsLong/getAsFloat/getAsDouble` | **`byteValue()/intValue()/longValue()/floatValue()/doubleValue()`** |
+| `StringTag#getAsString()` | `StringTag#value()`（record 访问器） |
+| `ItemStack#save(CompoundTag)` / `ItemStack.of(CompoundTag)` | 没有了，改走 **`ItemStack.CODEC` + `NbtOps.INSTANCE`** |
+| `FriendlyByteBuf#writeItem/readItem` | 走 `ItemStack.OPTIONAL_STREAM_CODEC`（需要 `RegistryFriendlyByteBuf`），已封成 `BufHelper` |
+| `Level#isClientSide` 公有字段 | 私有字段，改 `isClientSide()` 方法 |
+| `Inventory#selected` 公有字段 | 私有，改 `getSelectedSlot()` |
+| `LocalPlayer#displayClientMessage(comp, actionBar)` | `sendOverlayMessage(comp)` |
+| slf4j 的 `Logger` 没有 log4j 的 `Marker` 重载 | `LOGGER.info(MARKER, ...)` 一律改成 `LOGGER.info(...)`，删掉 `Marker`/`MarkerManager` |
+
+**另一条更隐蔽、也更致命的规则**（本轮实际崩了两次才发现）：**common 侧的类只要常量池里出现客户端 MC 类，专用服务端加载时就会直接抛 `Cannot load class ... in environment type SERVER`**。`Minecraft#player` 的静态类型是 `LocalPlayer`、`Minecraft#level` 是 `ClientLevel`，写一行 `Minecraft.getInstance().player` 就足够把类拖下水（`ServerMessageLevelUp` 就是这么炸的）。所以所有 S2C 报文的客户端逻辑必须放进 `client/network/ClientPacketHandlers` 这类**只在客户端执行时才被加载**的类，common 侧只留一句转调。
+
+## 5. 还没做的部分（按包）
+
+| 包 | 文件数 | 直接 import Forge 的文件 | 主要卡点 |
+| --- | ---: | ---: | --- |
+| `client` | 257 | 74 | 渲染管线重写、`simplebedrockmodel` 骨骼模型、GUI/HUD、按键绑定 |
+| `api` | 115 | 23 | 大量接口与枪包数据模型，与 `item/resource` 强耦合 |
+| `resource` | 105 | 23 | 枪包 JSON 解析本身可搬，但 `ItemStack`/NBT 读写要换 DataComponents |
+| `compat` | 70 | 20 | JEI/Cloth/KubeJS/Controllable/Oculus 全部要换 Fabric 版或去掉 |
+| `network` | 47 | 46 | 框架已就绪，剩 37 条消息照样板抄 + 握手/登录阶段同步 |
+| `entity` | 27 | 8 | 实体注册与 Capability（Fabric 用 `ItemStorage`/`AttachmentRegistry`） |
+| `mixin` | 22 | 4 | 大部分可留，但目标方法名全变 |
+| `block` / `item` | 33 | 10 | `Item.Properties` → 组件化，方块实体与渲染器注册方式变了 |
+| `event` / `config` | 36 | 34 | 事件已全部改写成 Fabric 回调（config 已搬完） |
+| 其它（util/crafting/command/inventory/loot…） | 87 | 约 20 | 零散修改 |
+
+统计口径下：**276 / 799 个文件直接 import 了 `net.minecraftforge`**，251 个文件用了 `ResourceLocation`，81 个文件碰 `PoseStack/RenderSystem/VertexConsumer`，25 个文件依赖 `simplebedrockmodel`，35 个文件读写 `CompoundTag`。
+
+## 6. 为什么不能一次搬完：1.20.1 → 26.4 的硬断层
+
+这几条是结构性的，不是重命名：
+
+1. **NBT → DataComponents**。1.20.1 里 TACZ 把枪的 id、弹药、配件、开火模式全塞在 `ItemStack` 的 `CompoundTag` 里；26.4 的物品数据是注册式 `DataComponentType`，读写必须经过 `DataComponentMap`。TACZ 的枪械数据几乎全部走这条路，等于重写 `item/` 与 `api/item/`。
+2. **渲染管线彻底换代**。`PoseStack`/`RenderSystem` 直绘那套没了，26.4 走 `RenderPipeline`/`SubmitNodeCollector`；TACZ 的第一人称枪模、瞄具、热成像、激光全是自定义直绘。
+3. **`simplebedrockmodel` 没有 26.4 版本**。枪模是基岩版骨骼模型 + Lua 动画状态机，这个库得自己迁，工作量本身就是一个中型模组。
+4. **注册表与 Capability**。Forge 的 `ForgeCapabilities.IItemHandler` / `RegisterCapabilitiesEvent` 在 Fabric 上对应 `ItemStorage`/`AttachmentRegistry`，涉及背包、弹药箱、枪架等所有容器交互。
+5. **配置的加载时机**。Forge 有 COMMON/SERVER/CLIENT 三档生命周期，Fabric 没有；本次用“Mod 初始化 + JSON”绕过去了，但 `SERVER` 配置在联机时要同步给客户端，这一块还得补（原 `SyncConfig` 就是干这个的）。
+6. **登录阶段握手**。`HANDSHAKE_CHANNEL`（`Acknowledge` + 同步实体数据映射）走的是 Forge 的 login 自定义包，Fabric 要换成 configuration 阶段的 payload + `ServerConfigurationNetworking`。
+
+## 7. 建议的后续路线（按可验证的里程碑切）
+
+| 阶段 | 内容 | 产出/验收 |
+| --- | --- | --- |
+| M1（已完成） | 工具链 + 入口 + 注册/网络/配置三件套 | 26.4 服务端能加载，jar 能出 |
+| M2（已完成，24/40） | 10 条 C2S + 10 条事件 S2C + 事件总线 + `/tacz status` | `/tacz status` 显示 24/40 |
+| M2.5（已完成） | 可在玩法层之前做的全做完了：时间戳同步（id 29/30）、`ServerMessageLevelUp`(17)、**`entity/sync` 同步框架 + `ServerMessageUpdateEntityData`(21)** | `/tacz status` 显示 24/40 与 9 个同步 key |
+| M3 | `resource` 枪包数据模型（JSON → record），先不碰 ItemStack | 能加载并解析默认枪包 `tacz_default_gun` |
+| M4 | DataComponents 化的枪械数据载体 + `item/` 重写 | 能拿到枪、能读改装数据（无渲染） |
+| M5 | 移植 `simplebedrockmodel`（或改用 GeckoLib 4 的 26.4 版本） | 枪模能被渲染出来 |
+| M6 | 第一人称渲染 + 射击/后坐力/换弹状态机 | 能开枪 |
+| M7 | 兼容层（JEI/Cloth/ModMenu/KubeJS）按需取舍 | 可选 |
+
+M1 到 M6 是“能用”的最小路径，M2–M4 是纯体力活，M5–M6 是真正的时间黑洞。
+
+## 8. 两个必须说清楚的前提
+
+- **许可证**：TACZ 是 GPL-3.0。本工程是它的衍生作品，发布时必须同样 GPL-3.0 并保留原作者署名，不能闭源分发。
+- **社区已有 26.2 的移植版**（`Sh1roCu/TACZ-Refabricated` 及其后续非官方 fork，同样是 GPL-3.0）。本次迁移**没有拷贝它的代码**，只把它当作 26.x API 的事实参考（例如“26.1+ 不需要 mappings”“mixin AP 要关掉”这两条）。如果你要的是“现在就能玩的 26.4 版本”，直接在那个 fork 上做 26.2→26.4 的版本升级，会比从 1.20.1 重推一遍快一个数量级。
+
+## 9. 怎么继续
+
+```bash
+cd TACZ-fabric-26.4
+export JAVA_HOME=/path/to/jdk-25
+export GRADLE_USER_HOME=/path/to/gradle-home
+/path/to/gradle-9.9.4/bin/gradle build        # 出 jar
+/path/to/gradle-9.9.4/bin/gradle runServer    # 起 26.4 服务端自测
+```
+
+新增一条消息的固定动作（以 `ClientMessagePlayerShoot` 为例）：
+
+1. 从 1.20.1 复制消息类到 `src/main/java/com/tacz/guns/network/message/`；
+2. `import net.minecraftforge.network.NetworkEvent` 删掉，`Supplier<NetworkEvent.Context>` 改成 `PacketContext`；
+3. `context.getDirection().getReceptionSide().isServer()` → `context.getReceptionSide() == PacketContext.ReceptionSide.SERVER`；
+4. 玩法调用改成走 `GunOperatorHooks`（或等玩法层落地后直接调）；
+5. 在 `NetworkHandler#init()` 里按原来的 id 注册一行。

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "tacz",
+  "version": "${version}",
+  "name": "Timeless & Classics Guns: Zero (Fabric 26.4 port)",
+  "description": "Timeless & Classics Guns: Zero，从 1.20.1 Forge 迁移到 Minecraft 26.4 Fabric 的工程。当前为框架层（注册/网络/配置），枪械玩法与渲染尚未移植，详见 MIGRATION.md。上游作者：TACZ Dev Team，GPL-3.0。",
+  "authors": [
+    "TACZ Dev Team (upstream)"
+  ],
+  "license": "GPL-3.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.tacz.guns.GunMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*",
+    "minecraft": "~26.4",
+    "java": ">=25"
+  }
+}
