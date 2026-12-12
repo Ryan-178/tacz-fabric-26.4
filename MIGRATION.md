@@ -464,3 +464,33 @@ level.explode(exploder, level.damageSources().explosion(exploder, owner), calcul
 **又踩到一个 26.4 的「静默移除」**：`BlockEntityType.Builder` 整个内部类没有了。这不是改名，是删除——只能 `new BlockEntityType<>(supplier, Set<Block>)`，多方块场景必须走 Fabric 的 `FabricBlockEntityTypeBuilder`。六个方块实体（弹药箱、枪架、展示柜、靶子、雕像、枪械工作台）都踩了这个。
 
 **剩余 275 条**：`TargetMinecart`(16)、`ModernKineticGunItem`(11)、`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)…… 下一轮处理 `TargetMinecart`（矿车 API 大改：`hurt` → `hurtServer(ServerLevel,...)`、`spawnAtLocation` 必须带 `ServerLevel`、`isInvulnerableTo` 没了、`DamageSource#isIndirect` 没了、`GameRules.RULE_DOENTITYDROPS` 换包）和 `AbstractGunItem` 的 Forge 物品搬运（`ForgeCapabilities.ITEM_HANDLER` + `ItemHandlerHelper` → Fabric `ItemStorage.SIDED`）。
+
+## 4.18 M4 第七轮：靶子矿车链条清零（275 → 257）
+
+`TargetMinecart`（16 条）+ `TargetMinecartItem`（4 条）这一条链整明白了。
+
+**矿车实体**
+
+| 1.20.1 / Forge | 26.4 |
+| --- | --- |
+| `import static AbstractMinecart.Type.RIDEABLE` | 26.4 没有 `Type` 枚举了，整行删除 |
+| `EntityType.Builder#build(String)` | 改成 `build(ResourceKey.create(Registries.ENTITY_TYPE, ...))` |
+| `DamageSource#isIndirect()` | 方法消失，等价写法 `getDirectEntity() == getEntity()` 取反 |
+| `Entity#isInvulnerableTo(DamageSource)` | 只剩 `protected final isInvulnerableToBase`，覆写删掉 |
+| `AbstractMinecart#canBeRidden()` / `destroy(DamageSource)` / `getMaxCartSpeedOnRail()` | 三个钩子在 26.4 全部不存在，覆写删除（掉落走 `getDropItem`） |
+| `ItemStack#setCustomName(Component)` | 改 `stack.set(DataComponents.CUSTOM_NAME, ...)` |
+| `SkullBlockEntity#updateGameprofile(...)` | 方法不存在，皮肤档案解析先跳过 |
+| `GameRules.RULE_DOENTITYDROPS` + `level().getGameRules()` | 包换到 `net.minecraft.world.level.gamerules.GameRules`，规则读取改 `getBooleanOr(key, false)` |
+
+**矿车物品（铁轨上放车）**
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `BaseRailBlock#getRailDirection(state, level, pos, null)` | 方法没了，改 `blockstate.getValue(baseRailBlock.getShapeProperty())` |
+| `RailShape#isAscending()` | 改名 `isSlope()` |
+| `ItemStack#hasCustomHoverName()` | 改 `stack.has(DataComponents.CUSTOM_NAME)` |
+| `InteractionResult#sidedSuccess(boolean)` | 改 `InteractionResult.SUCCESS` |
+
+**顺带**：`CommonAssetsManager` 补上 `ICommonResourceProvider#getRecipeFilter(Identifier)` 的实现（当前返回 null 表示不过滤，合成系统整体在 M6），并把被裁掉的 `RecipeFilter` 数据类以最小形态重建（`type` + `items` 两个字段，够资源加载链路跑通）。
+
+**257 条剩余**，分布已经很平均：`ModernKineticGunItem`(11)、`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)。下一轮主攻 `AbstractGunItem` / `ModernKineticGunItem` 的 Forge 物品搬运链路（`ForgeCapabilities.ITEM_HANDLER` + `ItemHandlerHelper` → Fabric `ItemStorage.SIDED`），这是枪械装填、子弹补给、配件装卸共同依赖的一条主干。

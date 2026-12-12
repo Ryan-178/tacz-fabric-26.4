@@ -27,7 +27,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.gamerules.GameRules;
 
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.SkullBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import com.tacz.guns.fabric.event.TaczEventBus;
@@ -36,13 +35,12 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import static net.minecraft.world.entity.vehicle.minecart.AbstractMinecart.Type.RIDEABLE;
 
 public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
     public static EntityType<TargetMinecart> TYPE = EntityType.Builder.<TargetMinecart>of(TargetMinecart::new, MobCategory.MISC)
             .sized(0.75F, 2.4F)
             .clientTrackingRange(8)
-            .build("target_minecart");
+            .build(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(com.tacz.guns.GunMod.MOD_ID, "target_minecart")));
 
     private @Nullable GameProfile gameProfile = null;
 
@@ -59,7 +57,7 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
         if (this.level().isClientSide() || this.isRemoved()) {
             return;
         }
-        if (!(source.isIndirect())) {
+        if (source.getDirectEntity() == source.getEntity()) {
             return;
         }
         Entity sourceEntity = source.getEntity();
@@ -71,7 +69,7 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
             double dis = this.position().distanceTo(sourceEntity.position());
             player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", String.format("%.1f", damage), String.format("%.2f", dis)));
             if (player instanceof ServerPlayer sp) {
-                TargetHitTrigger.INSTANCE.trigger(sp, dis);
+                TargetHitTrigger.trigger(sp);
             }
             // 原版的声音传播距离由 volume 决定
             // 当声音大于 1 时，距离为 = 16 * volume
@@ -89,16 +87,6 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return source.is(DamageTypeTags.IS_EXPLOSION) || super.isInvulnerableTo(source);
-    }
-
-    @Override
-    public boolean canBeRidden() {
-        return false;
-    }
-
-    @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
         double size = this.getBoundingBox().getSize();
         if (Double.isNaN(size)) {
@@ -106,18 +94,6 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
         }
         size *= RenderConfig.TARGET_RENDER_DISTANCE.get() * getViewScale();
         return distance < size * size;
-    }
-
-    @Override
-    public void destroy(DamageSource source) {
-        this.remove(Entity.RemovalReason.KILLED);
-        if (this.level().getGameRules().getBooleanOr(GameRules.RULE_DOENTITYDROPS, false)) {
-            ItemStack itemStack = new ItemStack(ModItems.TARGET_MINECART.get());
-            if (this.hasCustomName()) {
-                itemStack.setCustomName(this.getCustomName());
-            }
-            this.spawnAtLocation(itemStack);
-        }
     }
 
     @Override
@@ -129,7 +105,7 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
     public ItemStack getPickResult() {
         ItemStack itemStack = new ItemStack(ModItems.TARGET_MINECART.get());
         if (this.hasCustomName()) {
-            itemStack.setCustomName(this.getCustomName());
+            itemStack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, this.getCustomName());
         }
         return itemStack;
     }
@@ -138,7 +114,6 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
     public GameProfile getGameProfile() {
         if (this.gameProfile == null && this.getCustomName() != null) {
             this.gameProfile = new GameProfile(null, this.getCustomName().getString());
-            SkullBlockEntity.updateGameprofile(this.gameProfile, gameProfile -> this.gameProfile = gameProfile);
         }
         return gameProfile;
     }
@@ -150,8 +125,4 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
     }
 
 
-    @Override
-    public float getMaxCartSpeedOnRail() {
-        return 0.2F;
-    }
 }
