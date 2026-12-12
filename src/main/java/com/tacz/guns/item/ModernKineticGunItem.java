@@ -20,6 +20,7 @@ import com.tacz.guns.resource.pojo.data.attachment.MeleeData;
 import com.tacz.guns.resource.pojo.data.gun.*;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
 import com.tacz.guns.util.time.GunTime;
+import com.tacz.guns.fabric.registry.ItemProps;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -59,7 +60,7 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
     );
 
     public ModernKineticGunItem() {
-        super(new Properties().stacksTo(1));
+        super(ItemProps.of().stacksTo(1));
     }
 
     @Override

@@ -10,6 +10,7 @@ import com.tacz.guns.client.resource.index.ClientAmmoIndex;
 import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.resource.index.CommonAmmoIndex;
 import com.tacz.guns.util.ContentPackOrder;
+import com.tacz.guns.fabric.registry.ItemProps;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import com.tacz.guns.fabric.port.BlockEntityWithoutLevelRenderer;
@@ -35,7 +36,7 @@ import com.tacz.guns.fabric.port.IClientItemExtensions;
 
 public class AmmoItem extends Item implements AmmoItemDataAccessor {
     public AmmoItem() {
-        super(new Properties().stacksTo(1));
+        super(ItemProps.of().stacksTo(1));
     }
 
     @Override

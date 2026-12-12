@@ -21,6 +21,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import com.tacz.guns.fabric.registry.BlockProps;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -54,7 +55,7 @@ public class AmmoStorageBlock extends BaseEntityBlock {
     }
 
     public AmmoStorageBlock(int capacityStacks) {
-        super(Properties.of().mapColor(MapColor.METAL).strength(2.0F).dynamicShape());
+        super(BlockProps.of().mapColor(MapColor.METAL).strength(2.0F).dynamicShape());
         this.capacityStacks = capacityStacks;
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }

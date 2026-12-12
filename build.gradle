@@ -70,3 +70,11 @@ java {
 tasks.register('printCompileCp') {
     doLast { new File('build/compile-cp.txt').text = configurations.compileClasspath.asPath }
 }
+
+loom {
+    runs {
+        server {
+            vmArgs "-Xmx4G", "-Xlog:gc:file=/tmp/gc.log"
+        }
+    }
+}

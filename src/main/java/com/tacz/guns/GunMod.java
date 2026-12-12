@@ -50,31 +50,33 @@ public class GunMod implements ModInitializer {
             ModConfigRegistry.register(ModConfigRegistry.Type.CLIENT, ClientConfig.init());
         }
 
-        // 1.20.1: GunPackLoader.INSTANCE.packType = side.isClient() ? CLIENT_RESOURCES : SERVER_DATA;
-        // 26.4: 枪包加载器尚未移植（依赖 PackType + 资源重载事件），见 MIGRATION.md §4.2
-
-        // ---- 已移植的注册器 ----
+        // ---- 注册器（顺序与 1.20.1 一致：方块先于物品，因为方块物品要引用方块）----
+        // 之前这些调用全被注释掉了，导致 tacz:modern_kinetic_gun 之类的注册项根本不存在，
+        // 创造模式刷不出任何枪。这是「能玩」的第一道门，必须先开。
+        com.tacz.guns.init.ModBlocks.BLOCKS.register();
+        com.tacz.guns.init.ModBlocks.TILE_ENTITIES.register();
+        com.tacz.guns.init.ModItems.ITEMS.register();
+        com.tacz.guns.init.ModEntities.ENTITY_TYPES.register();
+        com.tacz.guns.init.ModAttributes.ATTRIBUTES.register();
+        com.tacz.guns.init.ModCreativeTabs.TABS.register();
         ModSounds.SOUNDS.register();
 
-        // ---- 待移植的注册器（按 1.20.1 的顺序排列）----
-        // ModBlocks.BLOCKS / ModBlocks.TILE_ENTITIES   —— 方块与方块实体
-        // ModCreativeTabs.TABS                          —— 创造模式物品栏
-        // ModItems.ITEMS                                —— 物品（依赖 Item + DataComponents 重写）
-        // ModEntities.ENTITY_TYPES                      —— 实体
-        // ModRecipe.RECIPE_SERIALIZERS / RECIPE_TYPES   —— 配方
-        // ModLootModifiers.LOOT_MODIFIER_SERIALIZERS    —— 掉落修饰器（Fabric 无对应机制，需 LootTableEvents）
-        // ModContainer.CONTAINER_TYPE                   —— 容器菜单
-        // ModParticles.PARTICLE_TYPES                   —— 粒子
-        // ModAttributes.ATTRIBUTES                      —— 属性
-        // ModPainting.PAINTINGS                         —— 画
 
         com.tacz.guns.fabric.port.StackData.init();
         NetworkHandler.init();
         com.tacz.guns.event.SyncedEntityDataEvents.init();
         com.tacz.guns.command.PortStatusCommand.register();
 
-        // 1.20.1: registerDefaultExtraGunPack() —— 把内置枪包从 jar 导出到 config/tacz/，依赖 ResourceManager
-        // 26.4: ResourceManager 尚未移植，见 MIGRATION.md §4.2
+        // 枪包：作为内置数据包挂载，服务端资源重载时解析成索引与数据。
+        // 1.20.1 是启动时把 jar 里的枪包导出到 config/tacz/ 再当文件夹资源包挂载；
+        // 26.4 直接把它放进 jar 的 resourcepacks/，让资源加载器自己找到，
+        // 少一次磁盘写入，也不会因为用户删了 config 目录就没了默认枪械。
+        net.fabricmc.fabric.api.resource.ResourceManagerHelper.registerBuiltinResourcePack(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(MOD_ID, DEFAULT_GUN_PACK_NAME),
+                net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow(),
+                net.minecraft.network.chat.Component.literal("TACZ Default Gun Pack"),
+                net.fabricmc.fabric.api.resource.ResourcePackActivationType.ALWAYS_ENABLED);
+        com.tacz.guns.resource.CommonAssetsManager.registerFabricListeners();
 
         initialized = true;
         LOGGER.info("[TACZ] Fabric 26.4 bootstrap finished (framework stage)");

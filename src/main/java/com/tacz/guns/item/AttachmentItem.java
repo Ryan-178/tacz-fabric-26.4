@@ -10,6 +10,7 @@ import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
 import com.tacz.guns.inventory.tooltip.AttachmentItemTooltip;
 import com.tacz.guns.resource.index.CommonAttachmentIndex;
 import com.tacz.guns.util.ContentPackOrder;
+import com.tacz.guns.fabric.registry.ItemProps;
 import net.minecraft.client.Minecraft;
 import com.tacz.guns.fabric.port.BlockEntityWithoutLevelRenderer;
 
@@ -34,7 +35,7 @@ import com.tacz.guns.fabric.port.IClientItemExtensions;
 
 public class AttachmentItem extends Item implements AttachmentItemDataAccessor {
     public AttachmentItem() {
-        super(new Properties().stacksTo(1));
+        super(ItemProps.of().stacksTo(1));
     }
 
     @Override

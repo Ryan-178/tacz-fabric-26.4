@@ -1,6 +1,7 @@
 package com.tacz.guns.item;
 
 import com.tacz.guns.entity.TargetMinecart;
+import com.tacz.guns.fabric.registry.ItemProps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
@@ -16,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 
 public class TargetMinecartItem extends Item {
     public TargetMinecartItem() {
-        super((new Item.Properties()).stacksTo(1));
+        super((ItemProps.of()).stacksTo(1));
     }
 
     @NotNull

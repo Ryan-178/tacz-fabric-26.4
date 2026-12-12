@@ -2,6 +2,7 @@ package com.tacz.guns.item;
 
 import com.tacz.guns.init.ModBlocks;
 import com.tacz.guns.inventory.tooltip.AmmoStorageTooltip;
+import com.tacz.guns.fabric.registry.ItemProps;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -27,7 +28,7 @@ public class AmmoStorageBlockItem extends BlockItem {
     private static final String COUNT_TAG = "Count";
 
     public AmmoStorageBlockItem(Block block) {
-        super(block, new Item.Properties().stacksTo(1));
+        super(block, ItemProps.of().stacksTo(1));
     }
 
     @Override

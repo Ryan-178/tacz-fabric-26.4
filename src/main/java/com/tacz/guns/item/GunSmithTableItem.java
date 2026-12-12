@@ -7,6 +7,7 @@ import com.tacz.guns.client.renderer.item.GunSmithTableItemRenderer;
 import com.tacz.guns.client.resource.index.ClientBlockIndex;
 import com.tacz.guns.inventory.tooltip.BlockItemTooltip;
 import com.tacz.guns.util.ContentPackOrder;
+import com.tacz.guns.fabric.registry.ItemProps;
 import net.minecraft.client.Minecraft;
 import com.tacz.guns.fabric.port.BlockEntityWithoutLevelRenderer;
 
@@ -28,7 +29,7 @@ import com.tacz.guns.fabric.port.IClientItemExtensions;
 
 public class GunSmithTableItem extends BlockItem implements BlockItemDataAccessor {
     public GunSmithTableItem(Block block) {
-        super(block, (new Item.Properties()).stacksTo(1));
+        super(block, (ItemProps.of()).stacksTo(1));
     }
 
     public static NonNullList<ItemStack> fillItemCategory() {

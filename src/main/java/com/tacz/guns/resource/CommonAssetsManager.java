@@ -38,6 +38,9 @@ import java.util.function.Consumer;
 public class CommonAssetsManager implements ICommonResourceProvider {
     private static CommonAssetsManager INSTANCE;
     public static final Gson GSON = new GsonBuilder()
+            // 26.4 的 Identifier 不再能被 Gson 反射反序列化，必须显式给适配器。
+            .registerTypeAdapter(net.minecraft.resources.Identifier.class,
+                    new com.tacz.guns.resource.serialize.IdentifierSerializer())
             .registerTypeAdapter(Pair.class, new PairSerializer())
             .registerTypeAdapter(BuiltInAttachment.class, new BuiltInAttachmentSerializer())
             .registerTypeAdapter(ExtraDamage.DistanceDamagePair.class, new DistanceDamagePairSerializer())
@@ -247,10 +250,62 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     public static ICommonResourceProvider get() {
         return INSTANCE == null ? CommonNetworkCache.INSTANCE : INSTANCE;
     }
-    /** Fabric 侧：在 init 阶段把全部资源监听器挂到服务端数据重载上（替代 Forge 的 AddReloadListenerEvent）。 */
+    /**
+     * Fabric 侧：把全部枪包监听器挂到服务端数据重载上（替代 Forge 的 AddReloadListenerEvent）。
+     *
+     * <p>1.20.1 只有服务端解析索引，客户端靠 {@code ServerMessageSyncGunPack} 把 JSON 传过去。
+     * 26.4 + Fabric 不需要那条路：枪包作为内置数据包在两侧都会被挂载，
+     * 客户端本地重载一次就有同样的索引，省掉一整条同步协议（也省掉它的一致性问题）。</p>
+     *
+     * <p>监听器之间是顺序依赖的（index 依赖 data），{@code reloadAndRegister} 内部会保证顺序，
+     * 但 Fabric 的 {@code ResourceManagerHelper} 只保证「注册顺序 = 调用顺序」，
+     * 所以这里一次性把这批监听器注册成同一个复合监听器，避免被别的模组插队打乱。</p>
+     */
     public static void registerFabricListeners() {
-        // 26.4 的数据重载改成 IdentifiedResourceReloadListener，枪包目录来源与索引重载在 M3 收尾时接回。
-        INSTANCE = null;
+        CommonAssetsManager manager = new CommonAssetsManager();
+        INSTANCE = manager;
+
+        var helper = net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(
+                net.minecraft.server.packs.PackType.SERVER_DATA);
+
+        // 收集 reloadAndRegister 产生的所有监听器，再包成一个带 Fabric id 的复合监听器。
+        java.util.List<net.minecraft.server.packs.resources.PreparableReloadListener> collected = new java.util.ArrayList<>();
+        manager.reloadAndRegister(collected::add);
+
+        helper.registerReloadListener(new net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener() {
+            @Override
+            public net.minecraft.resources.Identifier getFabricId() {
+                return net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "gun_pack");
+            }
+
+            @Override
+            public java.util.concurrent.CompletableFuture<Void> reload(
+                    net.minecraft.server.packs.resources.PreparableReloadListener.SharedState sharedState,
+                    java.util.concurrent.Executor backgroundExecutor,
+                    net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier barrier,
+                    java.util.concurrent.Executor gameExecutor) {
+                // 枪包的监听器之间是强顺序依赖（index 要读 data 的解析结果），所以必须串行。
+                //
+                // 两个必须遵守的点（之前都踩过，直接表现为服务器卡死在
+                // MinecraftServer.Main 的 blockUntilDone 上，所有 Worker 线程空闲）：
+                // 1) 不能忘掉外层 barrier.wait()：SimpleReloadInstance 用它给每个 listener 计数，
+                //    少调一次整个 reload 的 allDone 永远不会完成。
+                // 2) 子监听器的线程池传 Runnable::run 原地执行，顺序才有保证，也不会在池里互等。
+                return barrier.wait(null).thenCompose(ignored -> {
+                    net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier serialBarrier =
+                            new net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier() {
+                                @Override
+                                public <T> java.util.concurrent.CompletableFuture<T> wait(T value) {
+                                    return java.util.concurrent.CompletableFuture.completedFuture(value);
+                                }
+                            };
+                    for (net.minecraft.server.packs.resources.PreparableReloadListener listener : collected) {
+                        listener.reload(sharedState, Runnable::run, serialBarrier, Runnable::run).join();
+                    }
+                    return java.util.concurrent.CompletableFuture.<Void>completedFuture(null);
+                });
+            }
+        });
     }
 
     /** 服务端停止时清空（对应 Forge 的 ServerStoppedEvent）。 */

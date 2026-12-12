@@ -35,6 +35,17 @@ public final class PortStatusCommand {
                             .map(k -> k.id() + "=" + k.syncMode())
                             .sorted()
                             .reduce((a, b) -> a + ", " + b).orElse("") + ")"), false);
+                    var assets = com.tacz.guns.resource.CommonAssetsManager.getInstance();
+                    int guns = assets == null ? 0 : assets.getAllGuns().size();
+                    int ammos = assets == null ? 0 : assets.getAllAmmos().size();
+                    int attachments = assets == null ? 0 : assets.getAllAttachments().size();
+                    source.sendSuccess(() -> Component.literal("  枪包资源: " + (assets == null ? "§c未加载" : "§a已加载")
+                            + " §7(枪 " + guns + " / 弹药 " + ammos + " / 配件 " + attachments + ")"), false);
+                    var firstGun = assets == null ? java.util.List.<String>of() : assets.getAllGuns().stream()
+                            .limit(5).map(e -> e.getKey().getPath()).sorted().toList();
+                    if (!firstGun.isEmpty()) {
+                        source.sendSuccess(() -> Component.literal("  前几把: §7" + String.join(", ", firstGun)), false);
+                    }
                     source.sendSuccess(() -> Component.literal(GunOperatorHooks.isWired()
                             ? "  GunOperator: §a已接线"
                             : "  GunOperator: §c未接线（网络通、玩法未移植）"), false);

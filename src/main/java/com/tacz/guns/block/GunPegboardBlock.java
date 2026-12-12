@@ -22,6 +22,7 @@ import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelAccessor;
+import com.tacz.guns.fabric.registry.BlockProps;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -64,7 +65,7 @@ public class GunPegboardBlock extends BaseEntityBlock {
     }
 
     public GunPegboardBlock(boolean glowing) {
-        super(Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).noOcclusion().lightLevel(state -> glowing ? 10 : 0));
+        super(BlockProps.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).noOcclusion().lightLevel(state -> glowing ? 10 : 0));
         this.glowing = glowing;
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(DYED, false).setValue(SHAPE, PegboardShape.STRAIGHT));
     }

@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.LevelAccessor;
+import com.tacz.guns.fabric.registry.BlockProps;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -90,7 +91,7 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
     );
 
     public GunDisplayCaseBlock() {
-        super(Properties.of().mapColor(MapColor.METAL).strength(0.5F, 1200.0F).noOcclusion());
+        super(BlockProps.of().mapColor(MapColor.METAL).strength(0.5F, 1200.0F).noOcclusion());
         registerDefaultState(stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(LOCKED, true)

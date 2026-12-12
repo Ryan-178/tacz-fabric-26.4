@@ -38,8 +38,8 @@ public class CommonBlockIndex {
         Preconditions.checkArgument(pojoData != null, "index object missing pojoData field");
         BlockData data = CommonAssetsManager.get().getBlockData(pojoData);
         Preconditions.checkArgument(data != null, "there is no corresponding data file");
+        // 合成系统还没移植，配方过滤器允许为空：方块索引照常加载，只是没有可用配方。
         RecipeFilter recipeFilter = CommonAssetsManager.get().getRecipeFilter(data.getFilter());
-        Preconditions.checkArgument(recipeFilter != null, "there is no corresponding data file");
         index.data = data;
         index.filter = recipeFilter;
     }

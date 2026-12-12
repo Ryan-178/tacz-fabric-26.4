@@ -38,7 +38,17 @@ public record TabConfig(Identifier id, String name, ItemStack icon) {
     public static final Identifier TAB_MISC = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "misc");
     public static final Identifier TAB_EMPTY = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "empty");
 
-    public static final List<TabConfig> DEFAULT_TABS = List.of(
+    /**
+     * 默认标签页。
+     *
+     * <p>这里必须懒加载：静态初始化时注册表还在填充，{@code ModItems.GUN_SMITH_TABLE.get()}
+     * 会拿到空的 Optional，类初始化直接炸掉，连带整个枪包读不进来。</p>
+     */
+    private static List<TabConfig> defaultTabsCache;
+
+    public static List<TabConfig> defaultTabs() {
+        if (defaultTabsCache == null) {
+            defaultTabsCache = List.of(
             new TabConfig(TabConfig.TAB_AMMO, "tacz.type.ammo.name", AmmoItemBuilder.create().setId(DefaultAssets.DEFAULT_AMMO_ID).build()),
             new TabConfig(TabConfig.TAB_PISTOL, "tacz.type.pistol.name", GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "glock_17")).forceBuild()),
             new TabConfig(TabConfig.TAB_SNIPER, "tacz.type.sniper.name", GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ai_awp")).forceBuild()),
@@ -55,7 +65,10 @@ public record TabConfig(Identifier id, String name, ItemStack icon) {
             new TabConfig(TabConfig.TAB_EXTENDED_MAG, "tacz.type.extended_mag.name", AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "extended_mag_3")).build()),
             new TabConfig(TabConfig.TAB_LASER, "tacz.type.laser.name", AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "laser_compact")).build()),
             new TabConfig(TabConfig.TAB_MISC, "tacz.type.misc.name", ModItems.GUN_SMITH_TABLE.get().getDefaultInstance())
-    );
+            );
+        }
+        return defaultTabsCache;
+    }
 
     public static class Deserializer implements JsonDeserializer<TabConfig> {
         @Override
@@ -69,9 +82,22 @@ public record TabConfig(Identifier id, String name, ItemStack icon) {
             }
             Identifier id = context.deserialize(object.get("id"), Identifier.class);
             String name = GsonHelper.getAsString(object, "name", "tacz.type.unknown.name");
-            ItemStack iconStack = object.has("icon")
-                    ? context.deserialize(object.get("icon"), ItemStack.class)
-                    : ItemStack.EMPTY;
+            // 26.4 的 ItemStack 内部是数据组件表，Gson 反射会撞上 Holder 接口，这里手动读 id/count。
+            ItemStack iconStack = ItemStack.EMPTY;
+            JsonElement iconJson = object.get("icon");
+            if (iconJson != null && iconJson.isJsonObject()) {
+                JsonObject icon = iconJson.getAsJsonObject();
+                Identifier itemId = icon.has("id")
+                        ? context.deserialize(icon.get("id"), Identifier.class) : null;
+                int count = icon.has("count") ? icon.get("count").getAsInt() : 1;
+                if (itemId != null) {
+                    net.minecraft.world.item.Item item =
+                            net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(itemId);
+                    if (item != null) {
+                        iconStack = new ItemStack(item, Math.max(1, count));
+                    }
+                }
+            }
             return new TabConfig(id, name, iconStack);
         }
     }

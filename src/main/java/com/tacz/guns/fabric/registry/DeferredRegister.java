@@ -53,7 +53,22 @@ public final class DeferredRegister<T> {
             return;
         }
         for (Pending<T> pending : this.entries) {
-            T value = pending.supplier.get();
+            // 26.4 的方块要在构造前就知道自己的 id，供应商里拿不到注册名，
+            // 所以把 id 放进线程本地，供 BlockProps.of() 读取。
+            if (this.registry == net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+                BlockProps.begin(net.minecraft.resources.ResourceKey.create(
+                        net.minecraft.core.registries.Registries.BLOCK, pending.id));
+            } else if (this.registry == net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+                ItemProps.begin(net.minecraft.resources.ResourceKey.create(
+                        net.minecraft.core.registries.Registries.ITEM, pending.id));
+            }
+            T value;
+            try {
+                value = pending.supplier.get();
+            } finally {
+                BlockProps.end();
+                ItemProps.end();
+            }
             Registry.register(this.registry, pending.id, value);
             pending.entry.bind(value);
         }

@@ -10,6 +10,7 @@ import com.tacz.guns.api.item.nbt.AmmoBoxItemDataAccessor;
 import com.tacz.guns.config.sync.SyncConfig;
 import com.tacz.guns.init.ModItems;
 import com.tacz.guns.inventory.tooltip.AmmoBoxTooltip;
+import com.tacz.guns.fabric.registry.ItemProps;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
@@ -51,7 +52,7 @@ public class AmmoBoxItem extends Item implements DyeableLeatherItem, AmmoBoxItem
     private static final int ALL_TYPE_CREATIVE_INDEX = 8;
 
     public AmmoBoxItem() {
-        super(new Properties().stacksTo(1));
+        super(ItemProps.of().stacksTo(1));
     }
     public static int getColor(ItemStack stack, int tintIndex) {
         return tintIndex > 0 ? -1 : getTagColor(stack);
