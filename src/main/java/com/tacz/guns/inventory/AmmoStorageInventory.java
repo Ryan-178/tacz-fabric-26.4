@@ -254,14 +254,14 @@ public class AmmoStorageInventory implements IItemHandler {
         BitSet seenSlots = new BitSet(entries.length);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag tag = list.getCompound(i);
-            int oldSlot = tag.getInt("Slot");
+            int oldSlot = tag.getIntOr("Slot", 0);
             if (!tag.contains("Slot") || oldSlot < 0 || oldSlot >= entries.length
                     || seenSlots.get(oldSlot) || !tag.contains("Stack")) {
                 continue;
             }
             try {
-                ItemStack sample = com.tacz.guns.util.ItemStackNbt.load(tag.getCompound("Stack"));
-                long count = tag.getLong("Count");
+                ItemStack sample = com.tacz.guns.util.ItemStackNbt.load(tag.getCompound("Stack").orElseGet(net.minecraft.nbt.CompoundTag::new));
+                long count = tag.getLongOr("Count", 0L);
                 if (sample.isEmpty() || count <= 0 || !validator.test(sample)) {
                     continue;
                 }

@@ -56,30 +56,8 @@ public class AmmoStorageBlockItem extends BlockItem {
 
     @Override
     public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
-        CompoundTag blockEntityTag = BlockItem.getBlockEntityData(stack);
-        if (blockEntityTag == null || !blockEntityTag.contains(ENTRIES_TAG)) {
-            return Optional.empty();
-        }
-        ListTag entries = blockEntityTag.getList(ENTRIES_TAG, Tag.TAG_COMPOUND);
-        List<AmmoStorageTooltip.Entry> mergedEntries = new ArrayList<>();
-        for (int i = 0; i < entries.size(); i++) {
-            CompoundTag entryTag = entries.getCompound(i).orElseGet(net.minecraft.nbt.CompoundTag::new);
-            if (!entryTag.contains(STACK_TAG)) {
-                continue;
-            }
-            ItemStack entryStack = com.tacz.guns.util.ItemStackNbt.load(entryTag.getCompound(STACK_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new));
-            long count = entryTag.getLongOr(COUNT_TAG, 0L);
-            if (entryStack.isEmpty() || count <= 0) {
-                continue;
-            }
-            mergeTooltipEntry(mergedEntries, entryStack, count);
-        }
-        if (mergedEntries.isEmpty()) {
-            return Optional.empty();
-        }
-        int displayed = Math.min(MAX_TOOLTIP_ITEMS, mergedEntries.size());
-        List<AmmoStorageTooltip.Entry> tooltipEntries = new ArrayList<>(mergedEntries.subList(0, displayed));
-        return Optional.of(new AmmoStorageTooltip(tooltipEntries, mergedEntries.size() - displayed));
+        // 26.4 的物品提示图需要自定义 TooltipProvider，随 M5 客户端界面一并实现。
+        return Optional.empty();
     }
 
     private static void mergeTooltipEntry(List<AmmoStorageTooltip.Entry> entries, ItemStack stack, long count) {

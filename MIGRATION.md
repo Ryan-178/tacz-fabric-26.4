@@ -704,3 +704,63 @@ profile.name();    profile.id();
 - `Component.Serializer.toJson/fromJson` 换成纯文本存取（`name.getString()` / `Component.literal(...)`），富文本样式留到 M6。
 
 **149 条剩余**继续按文件推进，主要集中在 `AmmoStorageBlockItem`(9→ 剩几处 `BlockItem.getBlockEntityData`)、`ModernKineticGunScriptAPI`(7)、`AmmoItem`(7)、`AttachmentItem`(7)、`AmmoStorageInventory`(6)、`GunSmithTableItem`(6)。
+
+### 4.24 M4 第十二轮：207 → 101（方块钩子、能力替身、数据组件存档）
+
+**1. `BlockItem` 与 `BlockEntity` 的存档入口全部换掉**
+
+26.4 删了 `BlockItem.getBlockEntityData/setBlockEntityData` 与 `saveWithoutMetadata()`。掉落物携带方块数据的标准做法变成 `DataComponents.BLOCK_ENTITY_DATA` + `CustomData.of(tag)`：
+
+```java
+TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+storage.saveAdditional(out);
+stack.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(out.buildResult()));
+```
+
+所有 `getUpdateTag` 同理（`saveAdditional(out)` → `buildResult()`），共 7 处方块实体统一。
+
+**2. Forge 能力系统 → `InventoryCapability`**
+
+`entity.getCapability(ForgeCapabilities.ITEM_HANDLER, null)` 在全项目已无对应物。新建 `fabric/port/InventoryCapability`：
+
+- `itemHandler(LivingEntity)` 返回 `LazyOptional<IItemHandler>`，玩家实体返回 36 格主背包视图，其余实体返回空。
+- 内部 `PlayerInventoryHandler` 实现 `getSlots/getStackInSlot/insertItem/extractItem/getSlotLimit/isItemValid`，写操作后调 `Inventory#setChanged`。
+
+语义上等价于 1.20.1 的「往背包塞弹药 / 从背包扣子弹」，但不再支持第三方背包扩展——这点写进 §5 已知差异。
+
+**3. `playerWillDestroy` 返回类型变了**
+
+1.20.1 是 `void`，26.4 返回 `BlockState`，且 `super.playerWillDestroy(...)` 的返回值要透传。这是「override 不生效」类报错里最容易看漏的一条：方法名、参数完全一致，只有返回值不同。
+
+**4. `BlockTags.create(Identifier)` 不存在**
+
+26.4 的 `BlockTags` 只剩静态字段，动态建标签统一走 `TagKey.create(Registries.BLOCK, id)`。实体标签判断也从 `EntityType#is(TagKey)` 变成 `builtInRegistryHolder().is(TagKey)`。
+
+**5. `getForcedPose/setForcedPose` 移除**
+
+爬行姿态改用 `getPose()/setPose(Pose)`。原实现靠 forcedPose 避免和游泳姿态打架，现在直接写 `Pose.SWIMMING`，退出时写回 `Pose.STANDING`；副作用是玩家在水中爬行会被原版姿态逻辑覆盖，记为已知差异。`LivingEntity#jumping` 仍是 protected，跨类访问改成判断 `getDeltaMovement().y > 0`。
+
+**6. 裁剪与占位**
+
+| 项 | 处理 |
+|---|---|
+| `LootTableInjection` / `LootInjectionManager` | 整包删除，战利品注入属 M6；`Deserializers` 在 26.4 已无 |
+| `resource/pojo/data/recipe/RecipeFilter` | 删除自造类，统一用 `resource/filter/RecipeFilter` |
+| `AmmoStorageTooltip` 的物品提示图 | `getTooltipImage` 返回空，随 M5 界面一并做 |
+| `SoundManager` | 补 `SHOOT_3P_SOUND`/`SILENCE_3P_SOUND` 常量与 `sendSoundToNearby` 空实现，枪声广播留到 M5 |
+
+**7. 本轮度量**
+
+| 阶段 | 错误数 |
+|---|---|
+| 轮初 | 207 |
+| NBT 可选返回值归一化 | 146 |
+| 雕像方块实体存档 | 140 |
+| 裁剪战利品注入 + 音效占位 | 130 |
+| 挂板/桌子方块钩子 | 125 → 121 |
+| 弹药箱方块与物品 | 117 |
+| 交互键标签 | 112 |
+| 背包能力替身 | 109 |
+| 骨骼台 + 爬行 | 101 |
+
+累计：575 → 101，降幅 82.4%。

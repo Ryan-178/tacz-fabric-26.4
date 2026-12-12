@@ -20,8 +20,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 public class InteractKeyConfigRead {
     private static final EnumMap<Type, List<Identifier>> WHITELIST = new EnumMap<>(Type.class);
     private static final EnumMap<Type, List<Identifier>> BLACKLIST = new EnumMap<>(Type.class);
-    private static final TagKey<Block> WHITELIST_BLOCKS = BlockTags.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "interact_key/whitelist"));
-    private static final TagKey<Block> BLACKLIST_BLOCKS = BlockTags.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "interact_key/blacklist"));
+    private static final TagKey<Block> WHITELIST_BLOCKS = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "interact_key/whitelist"));
+    private static final TagKey<Block> BLACKLIST_BLOCKS = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "interact_key/blacklist"));
     private static final TagKey<EntityType<?>> WHITELIST_ENTITIES = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "interact_key/whitelist"));
     private static final TagKey<EntityType<?>> BLACKLIST_ENTITIES = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "interact_key/blacklist"));
 
@@ -54,7 +54,7 @@ public class InteractKeyConfigRead {
     }
 
     public static boolean canInteractEntity(Entity entity) {
-        Identifier entityId = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
+        Identifier entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         if (entityId == null) {
             return false;
         }
@@ -62,14 +62,14 @@ public class InteractKeyConfigRead {
         if (BLACKLIST.containsKey(Type.ENTITY) && BLACKLIST.get(Type.ENTITY).contains(entityId)) {
             return false;
         }
-        if (entity.getType().is(BLACKLIST_ENTITIES)) {
+        if (entity.getType().builtInRegistryHolder().is(BLACKLIST_ENTITIES)) {
             return false;
         }
         // 再检查白名单
         if (WHITELIST.containsKey(Type.ENTITY) && WHITELIST.get(Type.ENTITY).contains(entityId)) {
             return true;
         }
-        return entity.getType().is(WHITELIST_ENTITIES);
+        return entity.getType().builtInRegistryHolder().is(WHITELIST_ENTITIES);
     }
 
     private static void handleConfigData(List<String> configData, EnumMap<Type, List<Identifier>> storeList, Type type) {

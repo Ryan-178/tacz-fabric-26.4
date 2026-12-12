@@ -75,28 +75,25 @@ public class StatueBlockEntity extends BlockEntity {
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.loadAdditional(tag);
-        if (tag.contains(ITEM_TAG)) {
-            this.gunItem = com.tacz.guns.util.ItemStackNbt.load(tag.getCompound(ITEM_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new));
-        }
+        this.gunItem = tag.read(ITEM_TAG, ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override
     protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
-        tag.put(ITEM_TAG, gunItem.save(new CompoundTag()));
+        if (!gunItem.isEmpty()) {
+            tag.store(ITEM_TAG, ItemStack.CODEC, gunItem);
+        }
     }
 
     @Override
     public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
-        CompoundTag tag = super.getUpdateTag();
-        tag.put(ITEM_TAG, gunItem.save(new CompoundTag()));
-        return tag;
+        net.minecraft.world.level.storage.TagValueOutput out =
+                net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        this.saveAdditional(out);
+        return out.buildResult();
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 2, 2));
-    }
 
     @Override
     public Packet<ClientGamePacketListener> getUpdatePacket() {

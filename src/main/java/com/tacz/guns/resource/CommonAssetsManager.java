@@ -278,7 +278,7 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     }
 
     @Override
-    public com.tacz.guns.resource.pojo.data.recipe.RecipeFilter getRecipeFilter(net.minecraft.resources.Identifier id) {
+    public com.tacz.guns.resource.filter.RecipeFilter getRecipeFilter(net.minecraft.resources.Identifier id) {
         // 配方过滤属于合成系统（M6），当前阶段返回 null 表示不过滤。
         return null;
     }

@@ -81,12 +81,13 @@ public class AmmoStorageBlock extends BaseEntityBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack handStack, BlockState state, Level level, BlockPos pos, Player player,
+                                          InteractionHand hand, BlockHitResult hit) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (!(blockEntity instanceof AmmoStorageBlockEntity storage)) {
             return InteractionResult.PASS;
         }
-        ItemStack held = player.getItemInHand(hand);
+        ItemStack held = handStack;
         if (held.getItem() instanceof IAmmoBox ammoBox) {
             if (level.isClientSide()) {
                 return InteractionResult.SUCCESS;
@@ -100,7 +101,7 @@ public class AmmoStorageBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            NetworkHooks.openScreen(serverPlayer, storage);
+            serverPlayer.openMenu(storage);
         }
         return InteractionResult.CONSUME;
     }
@@ -134,9 +135,13 @@ public class AmmoStorageBlock extends BaseEntityBlock {
         BlockEntity blockEntity = builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
         ItemStack stack = new ItemStack(state.getBlock());
         if (blockEntity instanceof AmmoStorageBlockEntity storage) {
-            CompoundTag tag = storage.saveWithoutMetadata();
+            net.minecraft.world.level.storage.TagValueOutput out =
+                    net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+            storage.saveAdditional(out);
+            net.minecraft.nbt.CompoundTag tag = out.buildResult();
             if (!tag.isEmpty()) {
-                BlockItem.setBlockEntityData(stack, ModBlocks.AMMO_STORAGE_BE.get(), tag);
+                stack.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
+                        net.minecraft.world.item.component.CustomData.of(tag));
             }
         }
         return Collections.singletonList(stack);

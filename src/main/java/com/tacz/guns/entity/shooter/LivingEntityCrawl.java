@@ -25,7 +25,7 @@ public class LivingEntityCrawl {
         if (!data.isCrawling) {
             return;
         }
-        boolean poseChanged = shooter instanceof Player player && player.getForcedPose() != Pose.SWIMMING;
+        boolean poseChanged = shooter instanceof Player player && player.getPose() != Pose.SWIMMING;
         if (poseChanged || !canCrawl()) {
             setCrawling(false);
         }
@@ -36,7 +36,7 @@ public class LivingEntityCrawl {
             return false;
         }
         boolean invalidState = !shooter.isAlive() || shooter.isSpectator() || shooter.isPassenger();
-        boolean invalidMovement = shooter.jumping || shooter.isSwimming() || !shooter.onGround();
+        boolean invalidMovement = shooter.getDeltaMovement().y > 0.0 || shooter.isSwimming() || !shooter.onGround();
         boolean incompatiblePose = shooter.isSleeping() || shooter.isFallFlying() || shooter.isAutoSpinAttack();
         if (invalidState || invalidMovement || incompatiblePose) {
             return false;
@@ -58,8 +58,8 @@ public class LivingEntityCrawl {
         data.isCrawling = crawling;
         // 只在 TACZ 的趴下状态变化时设置或清除一次，不持续写入姿态。
         if (shooter instanceof Player player) {
-            if (crawling || player.getForcedPose() == Pose.SWIMMING) {
-                player.setForcedPose(crawling ? Pose.SWIMMING : null);
+            if (crawling || player.getPose() == Pose.SWIMMING) {
+                player.setPose(crawling ? Pose.SWIMMING : Pose.STANDING);
             }
         } else {
             shooter.setPose(crawling ? Pose.SWIMMING : Pose.STANDING);

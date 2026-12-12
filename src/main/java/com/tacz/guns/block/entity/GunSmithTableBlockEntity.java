@@ -55,10 +55,6 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 1, 2));
-    }
 
     @Override
     public Component getDisplayName() {
@@ -66,8 +62,6 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
     }
 
     @Nullable
-    @Override
-
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.loadAdditional(tag);
@@ -88,6 +82,9 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
 
     @Override
     public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
-        return saveWithoutMetadata();
+        net.minecraft.world.level.storage.TagValueOutput out =
+                net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        this.saveAdditional(out);
+        return out.buildResult();
     }
 }
