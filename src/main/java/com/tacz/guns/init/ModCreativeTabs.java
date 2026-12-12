@@ -12,7 +12,7 @@ import com.tacz.guns.item.AmmoBoxItem;
 import com.tacz.guns.item.AmmoItem;
 import com.tacz.guns.item.AttachmentItem;
 import com.tacz.guns.item.GunSmithTableItem;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.CreativeModeTab;
@@ -21,7 +21,7 @@ import com.tacz.guns.fabric.registry.RegistryEntry;
 
 @SuppressWarnings("all")
 public class ModCreativeTabs {
-    public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, GunMod.MOD_ID);
+    public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(BuiltInRegistries.CREATIVE_MODE_TAB, GunMod.MOD_ID);
 
     public static RegistryEntry<CreativeModeTab> OTHER_TAB = TABS.register("other", () -> new CreativeModeTab.Builder(CreativeModeTab.Row.TOP, 0)
             .title(Component.translatable("itemGroup.tab.tacz.other"))

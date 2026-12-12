@@ -7,4 +7,9 @@ package com.tacz.guns.fabric.port;
  * 需要 mixin 到 {@code ClientboundAddEntityPacket}。子弹实体目前不用它（数据都走同步 key），保留空接口。</p>
  */
 public interface IEntityAdditionalSpawnData {
+    default void writeSpawnData(net.minecraft.network.FriendlyByteBuf buffer) {
+    }
+
+    default void readSpawnData(net.minecraft.network.FriendlyByteBuf additionalData) {
+    }
 }

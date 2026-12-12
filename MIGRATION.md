@@ -371,3 +371,36 @@ javac -Xmaxerrs 100000 -nowarn -proc:none -d /tmp/jout -cp "$(cat build/compile-
 - 其余零散：`Identifier` 构造、`removeModifier(UUID)`、`ForgeCapabilities`、`NetworkHooks`、`ItemHandlerHelper`。
 
 **结论**：机械性的「改名/换 API」这一层已经基本清完，剩下的是**按类重写方法签名**，只能一类一类过。下一轮从 `EntityKineticBullet` 和 `ModCreativeTabs` 开始。
+
+## 4.15 M4 第四轮：`EntityKineticBullet` 与 `ModCreativeTabs` 清零（384 → 338）
+
+这轮专攻两个最大的单文件，两个都**彻底清零**，而且是没有用占位糊过去的真迁移。
+
+**`EntityKineticBullet`（子弹实体，24 条 → 0）**
+
+| 1.20.1 / Forge | 26.4 / Fabric |
+| --- | --- |
+| `defineSynchedData()` 无参 | `defineSynchedData(SynchedEntityData.Builder)` |
+| `EntityType.Builder#setShouldReceiveVelocityUpdates(false)` | 26.4 无此方法，删除 |
+| `PartEntity<?>#getParent()`（末影龙多部件） | 26.4 无 `PartEntity`，`MaybeMultipartEntity` 直接以命中实体为 core |
+| `Entity#setSecondsOnFire(int)` | `Entity#igniteForSeconds(float)`，传入 tick 数除以 20 |
+| `entity.invulnerableTime = 0`（3 处） | 字段已私有，直接删（子弹不吃无敌帧） |
+| `NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(...), msg)` | `NetworkHandler.CHANNEL.sendToPlayer(player, msg)` |
+| `EntityType#is(TagKey)` | `getType().builtInRegistryHolder().is(TagKey)` |
+| `NetworkHooks.getEntitySpawningPacket(this)` | 26.4 的 `getAddEntityPacket(ServerEntity)` 有默认实现，整个 override 删掉 |
+| `FriendlyByteBuf#writeResourceLocation/readResourceLocation` | 已移除，改 `writeUtf(id.toString())` / `Identifier.parse(readUtf())` |
+| `Entity#getPersistentData()`（Forge 专有） | 已移除，曳光弹颜色/尺寸 override 暂返回默认 |
+| `EntityType.Builder#build(String)` | `build(ResourceKey.create(Registries.ENTITY_TYPE, ...))` |
+| `IEntityAdditionalSpawnData` 空接口 | 补上 `writeSpawnData/readSpawnData` 默认方法，`@Override` 恢复有效 |
+
+**`ModCreativeTabs`（创造模式标签页，17 条 → 0）**
+
+26.4 把 `CreativeModeTab.builder()` 静态工厂删了，只能走构造器；Forge 的 `withTabsBefore/withTabsAfter` 也整个不存在。
+
+- 16 个标签页统一改成 `new CreativeModeTab.Builder(CreativeModeTab.Row.TOP, 递增序号)`。
+- `.withTabsBefore(X.getId())` 全部删除（26.4 的标签页顺序由注册顺序与 `Row` 决定）。
+- `DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ...)` → `BuiltInRegistries.CREATIVE_MODE_TAB`（前者是 `ResourceKey`，后者才是 `Registry`）。
+
+顺带清掉 `ItemStack.isSameItemSameTags`（26.4 改名 `isSameItemSameComponents`）。
+
+**剩余 338 条**：`TargetMinecart`(18)、`GunPegboardBlockEntity`/`GunDisplayCaseBlockEntity`/`AmmoStorageBlockEntity`(各 12)、`ProjectileExplosion`(11)、`ModernKineticGunItem`(11)……仍是「按类改签名」，但已经没有任何一类是「不知道该怎么改」的了。下一轮处理 `ProjectileExplosion`（26.4 爆炸系统重构，`Explosion` 变接口 + `ServerExplosion` 实现 + `Level#explode` 新签名），它会连带消掉子弹实体的爆炸调用链。
