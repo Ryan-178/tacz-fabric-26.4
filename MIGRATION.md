@@ -284,6 +284,38 @@ ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.SYNCED,  ServerCo
 这批改动保存在分支 **`wip/server-gameplay`**（提交 `5e24d6b`），`master` 保持绿灯可交付。
 **下一轮直接从该分支续**：先修 `init/*` 与 `item/*`（M4 的核心），再回头做 M5 的 `GunDisplayInstance` 真实现。
 
+### 4.12 M4 推进记录（分支 `wip/server-gameplay`，提交 `4183f83`）
+
+M4 的目标是“枪能拿到手、能读改装数据（不渲染）”。这一轮把 M4 依赖的**基础设施全部铺完**，但编译还没到绿灯，
+距验收还差以下几块（如实记录，避免下一轮重走）：
+
+**已落地（M4 依赖面）**
+
+| 项目 | 内容 |
+| --- | --- |
+| `StackData` | `tacz:gun_data` 组件，`getOrCreateTag/getTag/hasTag/setTag` 与 1.20.1 同名同义（`/tacz nbt` 自检通过） |
+| 注册表 API 统一 | `DeferredRegister.create(BuiltInRegistries.X, MOD_ID)` + `RegistryEntry`，15 个文件批量改完；`ModBlocks` 的 40 条错误清零 |
+| 客户端占位层 | `GunDisplayInstance`、`ClientIndexManager` + 6 个 `Client*Index`、`ClientAssetsManager`、`AmmoParticleSpawner`、`CrosshairType`、`IThirdPersonAnimation` 全部空实现，且不含任何 `net.minecraft.client.*` 类型 |
+| Forge 概念替身 | `IItemHandler`、`IClientItemExtensions`、`BlockEntityWithoutLevelRenderer`、`DyeableLeatherItem`（走组件染色）、`IEntityAdditionalSpawnData`、`KubeJSGunEventPoster`（空接口） |
+| 26.4 断层修正 | `SoundType` 与 `Properties#sound(...)` 已被移除（音效改数据驱动）→ 全部删除，音效留 TODO；`AbstractMinecart` → `world.entity.vehicle.minecart.*`；`GameRules` → `world.level.gamerules.*` |
+
+**剩余（M4 未完成的实质部分）**
+
+1. **`CommonAssetsManager` / `GunPackLoader` 的资源重载改造**（12 + 14 条错误）：Forge 的
+   `TagsUpdatedEvent` / `AddReloadListenerEvent` / `ServerStoppedEvent` 要换成 Fabric 的
+   `SimpleSynchronousResourceReloadListener` + `ResourceManagerHelper` + `ServerLifecycleEvents`。
+   这是 M3 验收（解析枪包索引）的真正卡点。
+2. **未移植的消息**：`ServerMessageBulletHitBlock`(9)、`ServerMessageCraft`(11)、
+   `ServerMessageAmmoStorageContents`(38)、`ServerMessageSyncGunPack`(23) —— 物品与菜单代码引用了它们。
+3. **`ModItems` 的物品构造**：26.4 的 `Item.Properties` 要求组件化（`stackSize`、`rarity` 都在 properties 里，
+   自定义数据走 `DataComponentType`），需要逐项对照。
+4. **`AmmoStorageBlockEntity`**：`Capability`/`LazyOptional` 已替换，但 `BlockEntity` 与 `Container` 的 26.4 签名还要对。
+5. **`TargetMinecart`**：矿车实体注册与 `AbstractMinecart` 的枚举 `Type` 变化。
+
+**M5（骨骼模型与渲染）状态**：只有占位层。`simplebedrockmodel` 本体（基岩模型加载、骨骼动画、Lua 状态机）
+没有任何 26.x 版本，需要整库移植，且 26.4 的渲染管线（`RenderPipeline`/`SubmitNodeCollector`）与 1.20.1 的
+`PoseStack` 直绘完全不是一回事。这块是独立工程，不能靠“搬文件”完成。
+
 ## 5. 还没做的部分（按包）
 
 | 包 | 文件数 | 直接 import Forge 的文件 | 主要卡点 |
