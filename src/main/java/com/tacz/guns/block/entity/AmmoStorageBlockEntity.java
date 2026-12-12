@@ -3,7 +3,6 @@ package com.tacz.guns.block.entity;
 import com.tacz.guns.block.AmmoStorageBlock;
 import com.tacz.guns.init.ModBlocks;
 import com.tacz.guns.inventory.AmmoStorageInventory;
-import com.tacz.guns.inventory.AmmoStorageMenu;
 import com.tacz.guns.util.AmmoStorageHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -105,9 +104,6 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     @Override
-    public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new AmmoStorageMenu(id, inventory, this);
-    }
 
     @Override
     public void invalidateCaps() {

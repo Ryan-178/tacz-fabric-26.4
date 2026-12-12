@@ -47,9 +47,8 @@ public class ModItems {
     });
     public static RegistryEntry<Item> AMMO_BOX = ITEMS.register("ammo_box", AmmoBoxItem::new);
     public static RegistryEntry<Item> TARGET_MINECART = ITEMS.register("target_minecart", TargetMinecartItem::new);
-    public static void onItemRegister(RegisterEvent event) {
-        if (event.getRegistryKey().equals(BuiltInRegistries.ITEM.getRegistryKey())) {
-            GunItemManager.registerGunItem(ModernKineticGunItem.TYPE_NAME, MODERN_KINETIC_GUN);
-        }
+    /** 对应 Forge 的 RegisterEvent：物品全部注册之后把“枪械名字 → 注册项”登记给 GunItemManager。 */
+    public static void onItemRegister() {
+        GunItemManager.registerGunItem(ModernKineticGunItem.TYPE_NAME, MODERN_KINETIC_GUN);
     }
 }

@@ -13,6 +13,7 @@ import com.tacz.guns.network.message.ClientMessagePlayerReloadGun;
 import com.tacz.guns.network.message.ClientMessagePlayerShoot;
 import com.tacz.guns.network.message.ClientMessagePlayerZoom;
 import com.tacz.guns.network.message.ClientMessageSyncBaseTimestamp;
+import com.tacz.guns.network.message.ServerMessageBulletHitBlock;
 import com.tacz.guns.network.message.ServerMessageLevelUp;
 import com.tacz.guns.network.message.ServerMessageSyncBaseTimestamp;
 import com.tacz.guns.network.message.ServerMessageUpdateEntityData;
@@ -75,6 +76,9 @@ public final class NetworkHandler {
         CHANNEL.registerMessage(6, ClientMessagePlayerDrawGun.class,
                 ClientMessagePlayerDrawGun::encode, ClientMessagePlayerDrawGun::decode, ClientMessagePlayerDrawGun::handle,
                 NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(9, ServerMessageBulletHitBlock.class,
+                ServerMessageBulletHitBlock::encode, ServerMessageBulletHitBlock::decode,
+                ServerMessageBulletHitBlock::handle, NetworkChannel.Direction.PLAY_TO_CLIENT);
         CHANNEL.registerMessage(16, ClientMessagePlayerBoltGun.class,
                 ClientMessagePlayerBoltGun::encode, ClientMessagePlayerBoltGun::decode, ClientMessagePlayerBoltGun::handle,
                 NetworkChannel.Direction.PLAY_TO_SERVER);

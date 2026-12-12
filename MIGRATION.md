@@ -312,3 +312,27 @@ export GRADLE_USER_HOME=/path/to/gradle-home
 3. `context.getDirection().getReceptionSide().isServer()` → `context.getReceptionSide() == PacketContext.ReceptionSide.SERVER`；
 4. 玩法调用改成走 `GunOperatorHooks`（或等玩法层落地后直接调）；
 5. 在 `NetworkHandler#init()` 里按原来的 id 注册一行。
+
+## 4.13 M4 推进第二轮（2026-12-12，分支 `wip/server-gameplay`）
+
+沿用上一节的量到底结论继续消错，本轮把错误规模从 **2,320 条**压到 **约 200 条**（javac 100 上限截断后的真实约 200），涉及文件从约 **500 个**降到 **9 个**。
+
+**本轮消错清单（已通过编译的部分）**
+
+| 项 | 内容 |
+| --- | --- |
+| 注册表 API | 全树 `ForgeRegistries.X` → `BuiltInRegistries.Y`、`RegistryObject` → `RegistryEntry`、`DeferredRegister` import 改写，`ModBlocks` 40 条错误清零 |
+| 客户端占位层 | `GunDisplayInstance`、`ClientIndexManager`、6 个 `Client*Index`、`ClientAssetsManager`、`AmmoParticleSpawner`、`CrosshairType`、`IThirdPersonAnimation`（均不含 `net.minecraft.client.*`，服务端可安全加载） |
+| Forge 概念替身 | `LazyOptional`、`IItemHandler`、`IClientItemExtensions`、`BlockEntityWithoutLevelRenderer`、`DyeableLeatherItem`（走 StackData 组件）、`IEntityAdditionalSpawnData`、`ServerHolder` |
+| 26.4 断层 | `SoundType`/`Properties#sound` 已移除、`DirectionProperty` → `EnumProperty<Direction>`、`AbstractMinecart` 新包且无 `Type` 枚举、`Explosion` 变接口（`ProjectileExplosion` 改继承 `ServerExplosion`）、`Util` 类不存在 |
+| 配置 | 改用前置 **ForgeConfigAPIPort 26.4.1**，14 个配置类只改 import，类型映射 COMMON→`STARTUP`、SERVER→`SYNCED`、CLIENT→`CLIENT`；服务端实测生成 `tacz-startup.toml` / `tacz-synced.toml` |
+| 资源重载 | `CommonAssetsManager` 改 Fabric：`ResourceManagerHelper.get(PackType.SERVER_DATA)` 注册全部 `PreparableReloadListener` + `ServerLifecycleEvents` 收尾 |
+| 网络 | 新增 `ServerMessageBulletHitBlock`（协议 id **9**，线格式与 1.20.1 一致），消息总数 24 → **25 / 40** |
+
+**剩余 9 个文件（M4 未收口的部分）**
+
+`entity/EntityKineticBullet`（68 条，主要是 1.20.1 弹道 + 命中回调要按 26.4 的 `Entity`/`Level` 新签名重写）、`api/item/gun/AbstractGunItem`（16）、`api/TimelessAPI`（12）、`resource/pojo/data/SmokeDirectionData`（8）、`entity/TargetMinecart`（6）、`util/block/ProjectileExplosion`（4）、`resource/pojo/data/gun/InaccuracyType`（4）、`resource/manager/{JsonDataManager,LazyJsonDataManager}`（各 4）。
+
+这些不是「缺 import」级别的活了：`EntityKineticBullet` 的 68 条里大半是 `Entity` 基类在 26.4 的构造签名、`getBoundingBox` 扩展（`HitboxHelper`）、以及 `Level#playSound` 的参数变化，需要按类逐段重写，属于下一轮的主战场。
+
+> 主干 `master` 仍是绿灯可交付版本；本轮全部改动都在 `wip/server-gameplay` 分支，随时 `git checkout wip/server-gameplay` 继续。

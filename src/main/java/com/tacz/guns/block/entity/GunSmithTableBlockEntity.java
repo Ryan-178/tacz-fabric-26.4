@@ -2,7 +2,6 @@ package com.tacz.guns.block.entity;
 
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.init.ModBlocks;
-import com.tacz.guns.inventory.GunSmithTableMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -66,9 +65,6 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
 
     @Nullable
     @Override
-    public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new GunSmithTableMenu(id, inventory, getId());
-    }
 
     @Override
     public void load(CompoundTag tag) {

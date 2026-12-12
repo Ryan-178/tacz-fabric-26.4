@@ -2,7 +2,6 @@ package com.tacz.guns.api;
 
 import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.crafting.GunSmithTableRecipe;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.index.CommonAmmoIndex;
 import com.tacz.guns.resource.index.CommonAttachmentIndex;
@@ -19,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import com.tacz.guns.client.resource.GunDisplayInstance;
+import com.tacz.guns.client.resource.index.ClientIndexManager;
 import com.tacz.guns.client.resource.index.ClientAmmoIndex;
 import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
 import com.tacz.guns.client.resource.index.ClientAttachmentVariantIndex;
@@ -135,10 +135,6 @@ public final class TimelessAPI {
      * 不再使用独立的配方同步，而是使用原版的配方加载器<br/>
      * 请用 {@link net.minecraft.world.item.crafting.RecipeManager#byKey(Identifier)}和{@link net.minecraft.world.item.crafting.RecipeManager#getAllRecipesFor(RecipeType)}获取配方
      */
-    @Deprecated
-    public static Optional<GunSmithTableRecipe> getRecipe(Identifier recipeId) {
-        return Optional.empty();
-    }
 
     public static Set<Map.Entry<Identifier, CommonBlockIndex>> getAllCommonBlockIndex() {
         return CommonAssetsManager.get().getAllBlocks();
@@ -169,10 +165,6 @@ public final class TimelessAPI {
      * 不再使用独立的配方同步，而是使用原版的配方加载器<br/>
      * 请用 {@link net.minecraft.world.item.crafting.RecipeManager#byKey(Identifier)}和{@link net.minecraft.world.item.crafting.RecipeManager#getAllRecipesFor(RecipeType)}获取配方
      */
-    @Deprecated
-    public static Map<Identifier, GunSmithTableRecipe> getAllRecipes() {
-        return Map.of();
-    }
 
     public static void registerThirdPersonAnimation(String name, IThirdPersonAnimation animation) {
         ThirdPersonManager.register(name, animation);

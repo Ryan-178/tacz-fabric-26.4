@@ -149,11 +149,6 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
         return ModBlocks.TARGET.get().defaultBlockState();
     }
 
-    @NotNull
-    @Override
-    public Type getMinecartType() {
-        return RIDEABLE;
-    }
 
     @Override
     public float getMaxCartSpeedOnRail() {
