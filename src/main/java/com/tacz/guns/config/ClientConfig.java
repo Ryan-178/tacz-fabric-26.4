@@ -1,7 +1,7 @@
 package com.tacz.guns.config;
 
 import com.tacz.guns.config.client.*;
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class ClientConfig {
     public static ModConfigSpec CLIENT_CONFIG_SPEC;

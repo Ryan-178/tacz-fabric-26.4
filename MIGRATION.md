@@ -200,6 +200,53 @@ public static final DataComponentType<CompoundTag> GUN_DATA = Registry.register(
 **已知语义差异**：组件是类型化的，只对“真的带了 `tacz:gun_data`”的物品存在；1.20.1 里任何物品都能挂 NBT。
 所以调用点凡是“往非枪物品上写数据”的地方要单独确认。
 
+### 4.8 改用现成前置：ForgeConfigAPIPort（替代自研配置层）
+
+原来自研的 `fabric/config/ModConfigSpec`（TOML→JSON、手写读写、`.json` 落盘）已**删除**，换成前置
+**ForgeConfigAPIPort 26.4.1**（`fuzs.forgeconfigapiport:forgeconfigapiport-fabric:26.4.1`，走 Fuzs 的 maven）。
+这条路的好处是配置语义与 Forge 完全一致（含热重载、默认值注入、注释、按 key 纠正），不用自己维护。
+
+需要知道的一点：**26.x 的前置给的是 NeoForge 版 API**（`net.neoforged.neoforge.common.ModConfigSpec`），
+不是 1.20.1 的 `net.minecraftforge.common.ForgeConfigSpec`。两者形状相同，所以 14 个配置类的改动**只有 import 一行**。
+
+类型映射（Forge → NeoForge/前置）：
+
+| 1.20.1 Forge | 26.4 前置 | 本工程对应 |
+| --- | --- | --- |
+| `ModConfig.Type.COMMON` | `STARTUP` | `CommonConfig`（枪声距离、枪包路径…） |
+| `ModConfig.Type.SERVER` | `SYNCED` | `ServerConfig` + `config/sync/SyncConfig`（服务端权威、下发客户端） |
+| `ModConfig.Type.CLIENT` | `CLIENT` | `ClientConfig` 及 `config/client/*` |
+
+注册调用：
+
+```java
+ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.STARTUP, CommonConfig.init());
+ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.SYNCED,  ServerConfig.init());
+```
+
+**已验证**：26.4 专用服务端首次启动即在 `run/config/` 下生成 `tacz-startup.toml` / `tacz-synced.toml`，
+内容是按章节组织、带 `# Default:` 与 `# Range:` 注释的 TOML（与 Forge 的输出格式一致），旧的 `.json` 不再产生；
+`CLIENT` 档在专用服务端正确地不注册。
+
+### 4.9 顺带解决的两颗小钉子
+
+- **LuaJ 已在依赖里**（`com.github.FiguraMC.luaj:luaj-core/jse:3.0.8-figura`，JitPack），上游靠 Forge 的 jarJar 带进来。
+- **Commons Math3 已加**（`org.apache.commons:commons-math3:3.6.1`）：`GunRecoil` 用它的 `SplineInterpolator` 做后坐力曲线插值，1.20.1 也是 jarJar。
+- **`TaczEventBus.post(...)` 改成返回 `boolean`**（`true` = 事件未被取消），与 Forge 的 `EVENT_BUS.post()` 一致。
+  1.20.1 里有 20 处写成 `if (EVENT_BUS.post(e)) { ... }`，靠返回值决定是否继续。
+
+### 4.10 第二次“量到底”：把服务端玩法层整块搬进来
+
+在 `api / resource / util / item / entity / block / crafting / inventory` 上再跑一轮批量搬运（约 500 个文件，
+`tools/migrate.py` 新加了 Forge 事件总线与 `LogicalSide` 规则），编译后**剩余错误的性质变了**：
+不再有 LuaJ、`getOrCreateTag`、`LogicalSide` 这几类，剩下的绝大多数是
+`com.tacz.guns.client.*`（`ClientIndexManager`、`client.resource`、`client.renderer`、`client.animation`）不存在——
+也就是**M5 的客户端半边**。
+
+结论：服务端玩法层已经“搬到能编译的边缘”，但它与客户端类是同包/同文件混写的（一个 `GunData` 里就有 `IGunOperator` 与
+`ClientIndexManager` 两种引用），所以这一步的推进方式只能是“先定客户端替身，再解服务端”，不再是纯机械搬运。
+本轮已把这批实验整体回退，工程保持在绿灯状态（`MIGRATION.md` 留数字，不留半成品）。
+
 ## 5. 还没做的部分（按包）
 
 | 包 | 文件数 | 直接 import Forge 的文件 | 主要卡点 |
@@ -235,7 +282,7 @@ public static final DataComponentType<CompoundTag> GUN_DATA = Registry.register(
 | M1（已完成） | 工具链 + 入口 + 注册/网络/配置三件套 | 26.4 服务端能加载，jar 能出 |
 | M2（已完成，24/40） | 10 条 C2S + 10 条事件 S2C + 事件总线 + `/tacz status` | `/tacz status` 显示 24/40 |
 | M2.5（已完成） | 可在玩法层之前做的全做完了：时间戳同步（id 29/30）、`ServerMessageLevelUp`(17)、**`entity/sync` 同步框架 + `ServerMessageUpdateEntityData`(21)** | `/tacz status` 显示 24/40 与 9 个同步 key |
-| M3（已起步） | 批量改写器 + LuaJ 依赖 + `StackData`（`getOrCreateTag` 的组件替身，已验收）→ 下一步按“根因”消错：Forge 事件总线残余 → `resource/pojo` + `serialize` | `/tacz nbt` 自检通过；310 文件实测 2,320 错已归因为 4 个根因 |
+| M3（推进中） | 批量改写器 + LuaJ 依赖 + `StackData`（`getOrCreateTag` 的组件替身，已验收）→ 已接前置 ForgeConfigAPIPort（配置层完工）、事件总线 `post` 语义对齐、LuaJ/Commons-Math3 补齐 | `/tacz nbt` 自检通过；310 文件实测 2,320 错已归因为 4 个根因 |
 | M4 | DataComponents 化的枪械数据载体 + `item/` 重写 | 能拿到枪、能读改装数据（无渲染） |
 | M5 | 移植 `simplebedrockmodel`（或改用 GeckoLib 4 的 26.4 版本） | 枪模能被渲染出来 |
 | M6 | 第一人称渲染 + 射击/后坐力/换弹状态机 | 能开枪 |

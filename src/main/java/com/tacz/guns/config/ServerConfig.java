@@ -1,7 +1,7 @@
 package com.tacz.guns.config;
 
 import com.tacz.guns.config.sync.SyncConfig;
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class ServerConfig {
     /**

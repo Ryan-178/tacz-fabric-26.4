@@ -38,6 +38,18 @@ def build_rules():
     def add(name, pattern, repl, flags=0):
         rules.append((name, re.compile(pattern, flags), repl))
 
+    # 0) Forge 事件总线 / 逻辑侧：换成我们自己的替身（必须在“剥离 forge import”之前）
+    add("eventbus-import",
+        r"import\s+net\.minecraftforge\.common\.MinecraftForge;",
+        "import com.tacz.guns.fabric.event.TaczEventBus;")
+    add("eventbus-post", r"MinecraftForge\.EVENT_BUS\.post\(", "TaczEventBus.post(")
+    add("logicalside-import",
+        r"import\s+net\.minecraftforge\.fml\.LogicalSide;",
+        "import com.tacz.guns.fabric.event.LogicalSide;")
+    # Dist 也常和 LogicalSide 一起出现，改成我们自己的判定
+    add("dist-import", r"import\s+net\.minecraftforge\.api\.distmarker\.Dist;", "")
+    add("dist-client", r"FMLEnvironment\.dist\s*==\s*Dist\.CLIENT", "com.tacz.guns.GunMod.isClient()")
+
     # 1) Forge 专属 import 直接删（Forge 事件总线、注解、Dist 都靠这条）
     add("strip-forge-import",
         r"^import\s+(?:net\.minecraftforge|org\.apache\.logging\.log4j\.Marker)[^\n]*\n", "", re.M)
@@ -69,7 +81,15 @@ def build_rules():
     # 5) StringTag#getAsString() → value()
     add("string-tag-cast", r"\(\(StringTag\)\s*([\w.]+)\)\.getAsString\(\)", r"((StringTag) \1).value()")
 
-    # 6) Level#isClientSide 字段 → 方法
+    # 6) Forge 事件总线 → 自研 TaczEventBus（post 返回值语义已在 TaczEventBus 里对齐）
+    add("eventbus-post", r"MinecraftForge\.EVENT_BUS\.post\(", "TaczEventBus.post(")
+    add("eventbus-field", r"\bMinecraftForge\.EVENT_BUS\b", "TaczEventBus")
+    add("logicalside-import",
+        r"import\s+net\.minecraftforge\.fml\.LogicalSide;",
+        "import com.tacz.guns.fabric.event.LogicalSide;")
+    add("dist-import", r"import\s+net\.minecraftforge\.api\.distributor\.Dist;\n", "")
+
+    # 7) Level#isClientSide 字段 → 方法
     add("isclientside-field", r"\.isClientSide(?!\s*[\(\w])", ".isClientSide()")
 
     return rules

@@ -18,6 +18,11 @@ repositories {
 repositories {
     // TACZ 的配件脚本与动画用 LuaJ（上游用的是 FiguraMC 的 fork，支持自定义压缩的 Lua 字节码）
     maven { url = "https://jitpack.io" }
+    // ForgeConfigAPIPort：Fabric 上原样支持 ForgeConfigSpec 的前置（26.4.1 对应 MC 26.4）
+    maven {
+        url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
+        content { includeGroup "fuzs.forgeconfigapiport" }
+    }
 }
 
 dependencies {
@@ -27,6 +32,11 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:0.169.3+26.4"
 
     // 1.20.1 里由 Forge 的 jarJar 带进来；Fabric 要显式声明并打进产物
+    // 后坐力曲线用 Apache Commons Math 的样条插值（1.20.1 里由 jarJar 带入）
+    implementation include("org.apache.commons:commons-math3:3.6.1")
+
+    implementation include("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:26.4.1")
+
     implementation include("com.github.FiguraMC.luaj:luaj-core:3.0.8-figura")
     implementation include("com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura")
 

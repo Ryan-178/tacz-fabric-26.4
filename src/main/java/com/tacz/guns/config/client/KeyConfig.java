@@ -1,6 +1,6 @@
 package com.tacz.guns.config.client;
 
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class KeyConfig {
     public static ModConfigSpec.BooleanValue HOLD_TO_AIM;

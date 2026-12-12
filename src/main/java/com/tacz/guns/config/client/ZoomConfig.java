@@ -1,6 +1,6 @@
 package com.tacz.guns.config.client;
 
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class ZoomConfig {
     public static ModConfigSpec.DoubleValue SCREEN_DISTANCE_COEFFICIENT;

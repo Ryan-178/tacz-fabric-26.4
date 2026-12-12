@@ -34,8 +34,12 @@ public final class TaczEventBus {
         }
     }
 
+    /**
+     * 对齐 Forge 的 {@code MinecraftForge.EVENT_BUS#post(Event)}：返回 {@code true} 表示事件<b>没有</b>被取消。
+     * 这样 1.20.1 里 {@code if (EVENT_BUS.post(event))} 的写法可以原样搬过来。
+     */
     @SuppressWarnings("unchecked")
-    public static <T extends Event> T post(T event) {
+    public static <T extends Event> boolean post(T event) {
         for (Class<?> type : hierarchyOf(event.getClass())) {
             List<Consumer<?>> listeners = LISTENERS.get(type);
             if (listeners == null) {
@@ -44,11 +48,11 @@ public final class TaczEventBus {
             for (Consumer<?> listener : listeners) {
                 ((Consumer<T>) listener).accept(event);
                 if (event.isCancelable() && event.isCanceled()) {
-                    return event;
+                    return false;
                 }
             }
         }
-        return event;
+        return !(event.isCancelable() && event.isCanceled());
     }
 
     /** 事件类自身 + 所有父类 + 所有接口（与 Forge 的层级分发保持一致）。 */

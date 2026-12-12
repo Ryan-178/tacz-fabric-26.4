@@ -1,6 +1,6 @@
 package com.tacz.guns.config.client;
 
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class SoundConfig {
     public static ModConfigSpec.IntValue HIT_SOUND_CONCURRENCY_LIMIT;

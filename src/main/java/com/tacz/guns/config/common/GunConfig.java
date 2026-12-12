@@ -1,6 +1,6 @@
 package com.tacz.guns.config.common;
 
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class GunConfig {
     public static final int MAX_GUN_SOUND_MOB_ANGER_DISTANCE = 64;

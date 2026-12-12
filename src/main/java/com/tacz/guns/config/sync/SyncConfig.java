@@ -1,7 +1,7 @@
 package com.tacz.guns.config.sync;
 
 import com.google.common.collect.Lists;
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
 

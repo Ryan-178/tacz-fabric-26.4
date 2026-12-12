@@ -2,7 +2,7 @@ package com.tacz.guns.config.common;
 
 import com.google.common.collect.Lists;
 import net.minecraft.resources.Identifier;
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
 

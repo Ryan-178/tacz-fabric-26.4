@@ -13,6 +13,7 @@ Timeless & Classics Guns: Zero（TACZ）从 **1.20.1 / Forge** 迁移到 **Minec
 | Minecraft | 26.4（官方未混淆，无 mappings） |
 | Fabric Loader | 0.20.1 |
 | Fabric API | 0.169.3+26.4 |
+| 前置 | ForgeConfigAPIPort 26.4.1（配置）、LuaJ（脚本）、Commons-Math3（后坐力曲线） |
 | Loom | 1.20.1 |
 | Gradle | 9.9.4 |
 | JDK | 25 |
@@ -32,7 +33,7 @@ src/main/java/com/tacz/guns/
 ├── GunMod.java                 Fabric 入口（替代 @Mod 构造器 + MOD 事件总线）
 ├── fabric/registry/            DeferredRegister / RegistryEntry —— 替代 Forge 同名类
 ├── fabric/network/             NetworkChannel / PacketContext —— 替代 SimpleChannel
-├── fabric/config/              ModConfigSpec / ModConfigRegistry —— 替代 ForgeConfigSpec
+├── fabric/config/              ModConfigRegistry —— 转发给前置 ForgeConfigAPIPort（NeoForge 版 ModConfigSpec）
 ├── fabric/port/                GunOperatorHooks（玩法接缝）/ StackData（ItemStack 数据组件替身）
 ├── network/                    信道注册 + 24 条消息（11 C2S / 13 S2C）
 ├── api/event/common/           10 个对外公开的枪械事件

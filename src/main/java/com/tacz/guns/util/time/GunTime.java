@@ -1,26 +1,24 @@
 package com.tacz.guns.util.time;
 
-import net.fabricmc.loader.api.FabricLoader;
-
 /**
- * 枪械玩法与动画的时间源。
+ * 枪械玩法与动画共用的时间源。
  *
- * <p><b>迁移说明：</b>1.20.1 版本基于 {@code simplebedrockmodel} 的 {@code AnimationClock}
- * （单人游戏暂停时时钟跟着停，专用服务端上不停）。这个库还没有 26.4 版本，所以这里先用
- * {@link System#nanoTime()} 顶替，语义差别只有一条：<b>单人游戏按 ESC 暂停时，时钟仍在走</b>。
- * M5 移植骨骼模型后，把 {@code CLOCK} 换回 {@code AnimationClocks.client()} 即可，
- * 其余方法（epoch、isWithin、hasElapsed）都不受影响。</p>
+ * <p>1.20.1 里它转发给 {@code simplebedrockmodel} 的 {@code AnimationClock}
+ * （一个能感知“单人游戏暂停”的时钟）。26.4 没有这个库，这里改用 {@link System#nanoTime()}。</p>
+ *
+ * <p><b>唯一的语义差别</b>：单人游戏暂停时系统时钟仍在走，所以暂停期间冷却会继续推进。
+ * 对枪械的射击/换弹冷却来说这属于极小偏差，等 M5 移植 simplebedrockmodel 的动画时钟后再换回来。</p>
  */
 public final class GunTime {
+    /** 保留 -1 这个“从未发生”的哨兵值远离正常时间窗口。 */
     private static final long EPOCH_OFFSET_NANOS = 100_000L * 1_000_000L;
-
     private static volatile long originNanos = System.nanoTime();
     private static volatile long epoch;
 
     private GunTime() {
     }
 
-    /** 当前时钟纪元内的、非负的单调时间戳（纳秒）。 */
+    /** 当前纪元内的非负单调时间戳（纳秒）。 */
     public static long nowNanos() {
         long raw = System.nanoTime();
         long origin = originNanos;
@@ -40,18 +38,12 @@ public final class GunTime {
         return nowNanos() / 1_000_000L;
     }
 
-    /**
-     * 是否应该推进动画。原实现在单人游戏暂停时返回 false；
-     * 这里退化为“游戏逻辑在跑就推进”，见类注释。
-     */
+    /** 对应 {@code AnimationClock#shouldTick()}：系统时钟恒为 true（暂停不冻结）。 */
     public static boolean shouldTick() {
-        if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-            return true;
-        }
-        return !Thread.currentThread().getName().contains("Render");
+        return true;
     }
 
-    /** 客户端离开世界、动画时钟重置时变化。 */
+    /** 时间基准变化（例如离开世界）时递增；下发时间戳时用它判断客户端是否需要重设基准。 */
     public static long epoch() {
         nowNanos();
         return epoch;
@@ -62,7 +54,7 @@ public final class GunTime {
         epoch++;
     }
 
-    /** 未设置或位于未来的时间戳不在窗口内。 */
+    /** 未设置或位于未来的时间戳一律视为超出窗口。 */
     public static boolean isWithin(long timestamp, long durationMillis) {
         if (timestamp < 0 || durationMillis <= 0) {
             return false;
@@ -75,6 +67,7 @@ public final class GunTime {
         if (timestamp < 0) {
             return false;
         }
-        return nowMillis() - timestamp >= durationMillis;
+        long elapsed = nowMillis() - timestamp;
+        return elapsed >= durationMillis;
     }
 }

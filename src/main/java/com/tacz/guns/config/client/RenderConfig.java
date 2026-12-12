@@ -1,7 +1,7 @@
 package com.tacz.guns.config.client;
 
 import com.tacz.guns.client.renderer.crosshair.CrosshairType;
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class RenderConfig {
     public static ModConfigSpec.BooleanValue ENABLE_LASER_FADE_OUT;

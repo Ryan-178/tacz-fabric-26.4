@@ -1,6 +1,6 @@
 package com.tacz.guns.config.common;
 
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class OtherConfig {
     public static ModConfigSpec.BooleanValue DEFAULT_PACK_DEBUG;

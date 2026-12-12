@@ -3,7 +3,7 @@ package com.tacz.guns.config;
 import com.tacz.guns.config.common.AmmoConfig;
 import com.tacz.guns.config.common.GunConfig;
 import com.tacz.guns.config.common.OtherConfig;
-import com.tacz.guns.fabric.config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class CommonConfig {
     public static ModConfigSpec COMMON_CONFIG_SPEC;
