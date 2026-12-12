@@ -535,3 +535,44 @@ for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
 | log4j `MarkerManager` 残留 | 清理 |
 
 **237 条剩余**：`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)、`StatueBlock`(10)、`TargetBlock`(10)。下一轮扫方块实体与方块类的 `useWithoutItem/useItemOn` 拆分和 `updateShape` 八参签名。
+
+## 4.20 M4 第九轮：方块钩子批量换签名（237 → 217）
+
+这一轮把 26.4 的方块钩子体系摸清了，`TargetBlock`（8 条）和 `StatueBlock`（8 条）都清零。
+
+**四个关键变化**
+
+1. **`Block#use` 被拆成两个方法**
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `use(BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)` | `useWithoutItem(BlockState, Level, BlockPos, Player, BlockHitResult)` —— 与手持物品无关 |
+| 同上 | `useItemOn(ItemStack, BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)` —— 需要看手里的东西 |
+
+判断标准很简单：方法体里如果读了 `player.getItemInHand(hand)`，就该改成 `useItemOn` 并把那个 `ItemStack` 当第一个参数用（雕像方块就是这种，玩家拿枪往雕像上放）。
+
+2. **`updateShape` 从 6 参变 8 参**
+
+```java
+updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
+            BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random)
+```
+
+多了 `ScheduledTickAccess` 和 `RandomSource`，`LevelAccessor` 换成 `LevelReader`，参数顺序也重排了（`Direction` 挪到 `BlockPos` 后面）。
+
+3. **`onRemove` 改名为 `affectNeighborsAfterRemoval`**
+
+`onRemove(BlockState, Level, BlockPos, BlockState, boolean)` → `affectNeighborsAfterRemoval(BlockState, ServerLevel, BlockPos, boolean)`。注意它现在只跑服务端（`ServerLevel` 类型），而且不再收 `newState` 参数。
+
+4. **`getCloneItemStack` 从 5 参变 4 参**
+
+`getCloneItemStack(BlockState, HitResult, BlockGetter, BlockPos, Player)` → `getCloneItemStack(LevelReader, BlockPos, BlockState, boolean includeData)`。参数顺序完全反过来，`HitResult` 和 `Player` 都不需要了。
+
+**另外清掉的**
+
+- `Block#getPistonPushReaction(BlockState)` 在 26.4 被移除，6 个方块类里的覆写全部删除（活塞推动行为改走别的机制）。
+- `Block#onBlockExploded(BlockState, Level, BlockPos, Explosion)` 是 Forge 专有，删除。
+- `Level#blockUpdated(BlockPos, Block)` → `updateNeighborsAt(BlockPos, Block)`。
+- `ItemStack#hasCustomHoverName()` → `has(DataComponents.CUSTOM_NAME)`；`ItemStack#setCustomName(...)` → `set(DataComponents.CUSTOM_NAME, ...)`。
+
+**217 条剩余**：`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)、`ModernKineticGunScriptAPI`(7)。下一轮攻方块实体（`saveAdditional/loadAdditional` 的 `ValueInput/ValueOutput` 细节、`getUpdateTag`、`setChanged` 之外的新接口）和 `LivingEntitySpeedModifier`（属性修饰符 record 化的连锁）。

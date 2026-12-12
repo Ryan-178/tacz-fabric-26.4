@@ -251,8 +251,4 @@ public class GunPegboardBlock extends BaseEntityBlock {
         return stack;
     }
 
-    @Override
-    public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.POPPED;
-    }
 }

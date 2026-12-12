@@ -161,8 +161,4 @@ public class AmmoStorageBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    @Override
-    public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.POPPED;
-    }
 }

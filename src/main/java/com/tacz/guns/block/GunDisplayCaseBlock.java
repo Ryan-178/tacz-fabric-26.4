@@ -238,11 +238,6 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    @Override
-    public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.POPPED;
-    }
-
     private BlockState updateConnections(LevelAccessor level, BlockPos pos, BlockState state, @Nullable Set<BlockPos> forceConnectedPositions) {
         Direction facing = state.getValue(FACING);
         return state

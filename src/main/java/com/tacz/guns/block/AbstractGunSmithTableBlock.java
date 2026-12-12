@@ -70,11 +70,6 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
         return RenderShape.INVISIBLE;
     }
 
-    @Override
-    public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.POPPED;
-    }
-
 
     @Override
     public void setPlacedBy(Level world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {

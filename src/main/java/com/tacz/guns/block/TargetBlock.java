@@ -135,7 +135,7 @@ public class TargetBlock extends BaseEntityBlock {
                     String formattedDistance = String.format("%.2f", hit.getLocation().distanceTo(player.position()));
                     player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", formattedDamage, formattedDistance));
                     if (player instanceof ServerPlayer sp) {
-                        TargetHitTrigger.INSTANCE.trigger(sp, hit.getLocation().distanceTo(player.position()));
+                        TargetHitTrigger.trigger(sp);
                     }
                 }
 
@@ -144,7 +144,9 @@ public class TargetBlock extends BaseEntityBlock {
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction facing, BlockState facingState, LevelAccessor level, BlockPos currentPos, BlockPos facingPos) {
+    public BlockState updateShape(BlockState state, LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks,
+                                  BlockPos currentPos, Direction facing, BlockPos facingPos, BlockState facingState,
+                                  net.minecraft.util.RandomSource random) {
         DoubleBlockHalf half = state.getValue(HALF);
         boolean stand = state.getValue(STAND);
 
@@ -187,9 +189,9 @@ public class TargetBlock extends BaseEntityBlock {
         if (!world.isClientSide()) {
             BlockPos above = pos.above();
             world.setBlock(above, state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
-            world.blockUpdated(pos, Blocks.AIR);
+            world.updateNeighborsAt(pos, Blocks.AIR);
             state.updateNeighbourShapes(world, pos, Block.UPDATE_ALL);
-            if (stack.hasCustomHoverName()) {
+            if (stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
                 BlockEntity blockentity = world.getBlockEntity(pos);
                 if (blockentity instanceof TargetBlockEntity e) {
                     GameProfile gameprofile = new GameProfile(null, stack.getHoverName().getString());
@@ -202,13 +204,15 @@ public class TargetBlock extends BaseEntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
         BlockPos blockPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos : pos.below();
         BlockEntity blockentity = level.getBlockEntity(blockPos);
         if (blockentity instanceof TargetBlockEntity e) {
-            return new ItemStack(this).setCustomName(e.getCustomName());
+            ItemStack stack = new ItemStack(this);
+            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, e.getCustomName());
+            return stack;
         }
-        return super.getCloneItemStack(state, target, level, pos, player);
+        return super.getCloneItemStack(level, pos, state, includeData);
     }
 
     @Override
@@ -245,8 +249,4 @@ public class TargetBlock extends BaseEntityBlock {
         return RenderShape.INVISIBLE;
     }
 
-    @Override
-    public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.POPPED;
-    }
 }
