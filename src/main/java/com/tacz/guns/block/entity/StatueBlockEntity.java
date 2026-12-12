@@ -72,7 +72,7 @@ public class StatueBlockEntity extends BlockEntity {
 
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
-        super.load(tag);
+        super.loadAdditional(tag);
         if (tag.contains(ITEM_TAG)) {
             this.gunItem = ItemStack.of(tag.getCompoundOrEmpty(ITEM_TAG));
         }

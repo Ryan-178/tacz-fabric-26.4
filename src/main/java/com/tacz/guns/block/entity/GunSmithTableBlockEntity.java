@@ -68,7 +68,7 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
 
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
-        super.load(tag);
+        super.loadAdditional(tag);
         if (tag.contains(ID_TAG)) {
             this.id = Identifier.tryParse(tag.getStringOr(ID_TAG, ""));
         } else {

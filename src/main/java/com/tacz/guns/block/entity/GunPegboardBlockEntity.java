@@ -233,7 +233,7 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
 
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
-        super.load(tag);
+        super.loadAdditional(tag);
         color = tag.contains(COLOR_TAG) ? tag.getIntOr(COLOR_TAG, 0) & 0xFFFFFF : -1;
         inheritedColor = color >= 0 && tag.getBooleanOr(INHERITED_COLOR_TAG, false);
         ItemStack[] previousItems = items.clone();

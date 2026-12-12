@@ -70,7 +70,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
 
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
-        super.load(tag);
+        super.loadAdditional(tag);
         if (tag.contains(OWNER_TAG)) {
             this.owner = NbtUtils.readGameProfile(tag.getCompoundOrEmpty(OWNER_TAG));
         }

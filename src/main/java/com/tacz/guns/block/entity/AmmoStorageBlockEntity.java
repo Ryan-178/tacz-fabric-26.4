@@ -33,7 +33,6 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
 
     private final AmmoStorageInventory inventory = new AmmoStorageInventory(MAX_AMMO_TYPES, this::getCapacityStacks,
             AmmoStorageHelper::isValidAmmo, AmmoStorageHelper::getStackSize, this::onInventoryChanged);
-    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> inventory);
 
     public AmmoStorageBlockEntity(BlockPos pos, BlockState state) {
         super(TYPE, pos, state);
@@ -88,7 +87,7 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
 
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
-        super.load(tag);
+        super.loadAdditional(tag);
         inventory.load(tag.getList("Entries", Tag.TAG_COMPOUND));
     }
 
@@ -104,26 +103,6 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     @Override
-
-    @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        itemHandler.invalidate();
-    }
-
-    @Override
-    public void reviveCaps() {
-        super.reviveCaps();
-        itemHandler = LazyOptional.of(() -> inventory);
-    }
-
-    @Override
-    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
-        if (!isRemoved() && cap == ForgeCapabilities.ITEM_HANDLER) {
-            return itemHandler.cast();
-        }
-        return super.getCapability(cap, side);
-    }
 
     private void onInventoryChanged() {
         setChanged();

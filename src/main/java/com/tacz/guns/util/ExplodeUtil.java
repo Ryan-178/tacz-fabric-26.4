@@ -1,45 +1,54 @@
 package com.tacz.guns.util;
 
 import com.tacz.guns.config.common.AmmoConfig;
-import com.tacz.guns.util.block.ProjectileExplosion;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-public class ExplodeUtil {
-    public static void createExplosion(Entity owner, Entity exploder, float damage, float radius, boolean knockback, boolean destroy, Vec3 hitPos) {
+/**
+ * 弹药爆炸入口。
+ *
+ * <p>1.20.1 的实现是自建 {@code ProjectileExplosion extends Explosion}，手工做方块射线、实体伤害、
+ * 击退，再用 {@code ClientboundExplodePacket} 手工同步。26.4 把这一整套收进了
+ * {@link net.minecraft.world.level.ServerExplosion}，并提供 {@link ExplosionDamageCalculator}
+ * 作为可插拔的伤害/击退策略，所以这里改成「构造计算器 + 调 {@code Level#explode}」，
+ * 不再需要自建爆炸子类和手工发包。</p>
+ */
+public final class ExplodeUtil {
+    private ExplodeUtil() {
+    }
+
+    public static void createExplosion(Entity owner, Entity exploder, float damage, float radius,
+                                       boolean knockback, boolean destroy, Vec3 hitPos) {
         // 半径无效时跳过爆炸，避免伤害和击退计算出现 NaN
         if (!Float.isFinite(radius) || radius <= 0) {
             return;
         }
-        // 客户端不执行
         if (!(exploder.level() instanceof ServerLevel level)) {
             return;
         }
         // 依据配置文件读取方块破坏方式
-        Explosion.BlockInteraction mode = Explosion.BlockInteraction.KEEP;
-        if (destroy) {
-            mode = Explosion.BlockInteraction.DESTROY;
-        }
-        // 创建爆炸
-        ProjectileExplosion explosion = new ProjectileExplosion(level, owner, exploder, null, null, hitPos.x(), hitPos.y(), hitPos.z(), damage, radius, knockback, mode);
-        // 监听 forge 事件
-        if (ForgeEventFactory.onExplosionStart(level, explosion)) {
-            return;
-        }
-        // 执行爆炸逻辑
-        explosion.explode();
-        explosion.finalizeExplosion(true);
-        if (mode == Explosion.BlockInteraction.KEEP) {
-            explosion.clearToBlow();
-        }
-        // 客户端发包，发送爆炸相关信息
-        level.players().stream().filter(player -> Mth.sqrt((float) player.distanceToSqr(hitPos)) < AmmoConfig.EXPLOSIVE_AMMO_VISIBLE_DISTANCE.get()).forEach(player -> {
-            ClientboundExplodePacket packet = new ClientboundExplodePacket(hitPos.x(), hitPos.y(), hitPos.z(), radius, explosion.getToBlow(), explosion.getHitPlayers().get(player));
-            player.connection.send(packet);
-        });
+        Level.ExplosionInteraction interaction = destroy
+                ? Level.ExplosionInteraction.TNT
+                : Level.ExplosionInteraction.NONE;
+        DamageSource source = level.damageSources().explosion(exploder, owner);
+        ExplosionDamageCalculator calculator = new ExplosionDamageCalculator() {
+            @Override
+            public float getEntityDamageAmount(Explosion explosion, Entity entity, float amount) {
+                // 弹药的爆炸伤害优先于原版按半径衰减出来的数值，取两者最大值
+                return Math.max(amount, damage);
+            }
+
+            @Override
+            public float getKnockbackMultiplier(Entity entity) {
+                return knockback && AmmoConfig.EXPLOSIVE_AMMO_KNOCK_BACK.get() ? 1.0F : 0.0F;
+            }
+        };
+        level.explode(exploder, source, calculator, hitPos.x(), hitPos.y(), hitPos.z(), radius,
+                AmmoConfig.EXPLOSIVE_AMMO_FIRE.get(), interaction);
     }
 }

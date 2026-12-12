@@ -404,3 +404,42 @@ javac -Xmaxerrs 100000 -nowarn -proc:none -d /tmp/jout -cp "$(cat build/compile-
 顺带清掉 `ItemStack.isSameItemSameTags`（26.4 改名 `isSameItemSameComponents`）。
 
 **剩余 338 条**：`TargetMinecart`(18)、`GunPegboardBlockEntity`/`GunDisplayCaseBlockEntity`/`AmmoStorageBlockEntity`(各 12)、`ProjectileExplosion`(11)、`ModernKineticGunItem`(11)……仍是「按类改签名」，但已经没有任何一类是「不知道该怎么改」的了。下一轮处理 `ProjectileExplosion`（26.4 爆炸系统重构，`Explosion` 变接口 + `ServerExplosion` 实现 + `Level#explode` 新签名），它会连带消掉子弹实体的爆炸调用链。
+
+## 4.16 M4 第五轮：爆炸系统重构，`ProjectileExplosion` 整个删掉（338 → 310）
+
+26.4 的爆炸系统换了一套架构：`Explosion` 变成**接口**，`ServerExplosion` 是实现，`ExplosionDamageCalculator` 变成可插拔策略（新增 `getEntityDamageAmount` / `getKnockbackMultiplier` / `shouldDamageEntity`）。1.20.1 那种「自建 `Explosion` 子类 + 手写三层方块射线 + 手工 `ClientboundExplodePacket` 发包」的写法已经没有存在意义。
+
+**做法**：删除 `util/block/ProjectileExplosion.java`（203 行），`ExplodeUtil.createExplosion` 缩成二十来行：
+
+```java
+ExplosionDamageCalculator calculator = new ExplosionDamageCalculator() {
+    @Override public float getEntityDamageAmount(Explosion e, Entity entity, float amount) {
+        return Math.max(amount, damage);          // 弹药伤害优先
+    }
+    @Override public float getKnockbackMultiplier(Entity entity) {
+        return knockback && AmmoConfig.EXPLOSIVE_AMMO_KNOCK_BACK.get() ? 1.0F : 0.0F;
+    }
+};
+level.explode(exploder, level.damageSources().explosion(exploder, owner), calculator,
+              hitPos.x(), hitPos.y(), hitPos.z(), radius, AmmoConfig.EXPLOSIVE_AMMO_FIRE.get(), interaction);
+```
+
+方块破坏、实体伤害、击退、粒子、声音、客户端同步全部由 `ServerExplosion` 一并完成，Forge 的 `ForgeEventFactory.onExplosionStart/onExplosionDetonate`、`getToBlow()`、`getHitPlayers()`、`clearToBlow()`、`ProtectionEnchantment` 全部消失。
+
+**顺带清掉的**
+
+- 6 个文件里 `super.load(tag)` → `super.loadAdditional(tag)`（上一轮只改了签名没改调用）。
+- `AmmoStorageBlockEntity` 的 Forge Capability 三件套（`invalidateCaps` / `reviveCaps` / `getCapability`）与 `LazyOptional` 字段整体删除——Fabric 上物品搬运要走 `ItemStorage.SIDED`，属于后续阶段。
+- 修掉脚本留下的孤立 `@Override`（`@Override` 连着两个导致「Override is not a repeatable annotation」）。
+
+**剩余 310 条，下一批是方块钩子签名（26.4 拆得很厉害）**
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `Block#use(BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)` | 拆成 `useWithoutItem(BlockState, Level, BlockPos, Player, BlockHitResult)` 和 `useItemOn(ItemStack, BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)` |
+| `Block#updateShape(BlockState, Direction, BlockState, LevelAccessor, BlockPos, BlockPos)` | `updateShape(BlockState, LevelReader, ScheduledTickAccess, BlockPos, Direction, BlockPos, BlockState, RandomSource)` |
+| `BlockBehaviour#getCloneItemStack(BlockState, HitResult, BlockGetter, BlockPos, Player)` | `getCloneItemStack(LevelReader, BlockPos, BlockState, boolean)` |
+| `Item#appendHoverText(ItemStack, Level, List<Component>, TooltipFlag)` | `appendHoverText(ItemStack, Item.TooltipContext, TooltipDisplay, Consumer<Component>, TooltipFlag)` |
+| `Item#initializeClient(Consumer<IClientItemExtensions>)` / `getCustomRenderer()` | Forge 专有，Fabric 走 `ClientItemExtensions` 组件，直接删 |
+
+这些集中在 `TargetBlock`、`StatueBlock`、`AmmoStorageBlock`、`GunSmithTableBlock` 和对应的 `BlockEntity`，以及 `TargetMinecart`（18 条，矿车 + 靶子逻辑）。都是同一个模式的重复劳动。
