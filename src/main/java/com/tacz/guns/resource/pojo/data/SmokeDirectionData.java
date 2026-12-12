@@ -70,8 +70,8 @@ public final class SmokeDirectionData {
             if (!isFiniteNumber(plane) || !isFiniteNumber(out)) {
                 return null;
             }
-            float planeDegrees = plane.floatValue();
-            float outDegrees = out.floatValue();
+            float planeDegrees = plane.getAsFloat();
+            float outDegrees = out.getAsFloat();
             if (planeDegrees < -180 || planeDegrees > 180 || outDegrees < -90 || outDegrees > 90) {
                 return null;
             }
@@ -86,7 +86,7 @@ public final class SmokeDirectionData {
 
     private static boolean isFiniteNumber(@Nullable JsonElement value) {
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()
-                && Float.isFinite(value.floatValue());
+                && Float.isFinite(value.getAsFloat());
     }
 
     public static float parseSpreadAngle(@Nullable Float angle) {

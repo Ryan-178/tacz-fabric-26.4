@@ -1,5 +1,7 @@
 package com.tacz.guns.block.entity;
 
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.init.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -22,12 +24,12 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvider {
-    public static final BlockEntityType<GunSmithTableBlockEntity> TYPE = BlockEntityType.Builder.of(GunSmithTableBlockEntity::new,
+    public static final BlockEntityType<GunSmithTableBlockEntity> TYPE = FabricBlockEntityTypeBuilder.create(GunSmithTableBlockEntity::new,
             ModBlocks.GUN_SMITH_TABLE.get(),
             ModBlocks.WORKBENCH_111.get(),
             ModBlocks.WORKBENCH_121.get(),
             ModBlocks.WORKBENCH_211.get()
-    ).build(null);
+    ).build();
 
     private static final String ID_TAG = "BlockId";
 

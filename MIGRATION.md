@@ -443,3 +443,24 @@ level.explode(exploder, level.damageSources().explosion(exploder, owner), calcul
 | `Item#initializeClient(Consumer<IClientItemExtensions>)` / `getCustomRenderer()` | Forge 专有，Fabric 走 `ClientItemExtensions` 组件，直接删 |
 
 这些集中在 `TargetBlock`、`StatueBlock`、`AmmoStorageBlock`、`GunSmithTableBlock` 和对应的 `BlockEntity`，以及 `TargetMinecart`（18 条，矿车 + 靶子逻辑）。都是同一个模式的重复劳动。
+
+## 4.17 M4 第六轮：方块/物品钩子与新枚举（310 → 275）
+
+**重点批量**
+
+| 项 | 处数 | 说明 |
+| --- | --- | --- |
+| `Item#appendHoverText(ItemStack, Level, List, TooltipFlag)` → `(ItemStack, Item.TooltipContext, TooltipDisplay, Consumer<Component>, TooltipFlag)` | 4 | 方法体里 `components.add(...)` 全部改 `tooltipOut.accept(...)` |
+| `BlockEntityType.Builder.of(...).build(null)` → `FabricBlockEntityTypeBuilder.create(...).build()` | 6 | **26.4 直接删掉了 `BlockEntityType.Builder`**，`BlockEntityType` 只能 new；Fabric 给了 `FabricBlockEntityTypeBuilder` |
+| `PushReaction.DESTROY` → `PushReaction.POPPED` | 6 | 26.4 的枚举只剩 PUSH_PULL / PUSH / POPPED / IMMOVEABLE / IGNORE_ENTITY |
+| `RenderShape.ENTITYBLOCK_ANIMATED` → `RenderShape.INVISIBLE` | 3 | 26.4 的 RenderShape 只剩 INVISIBLE / MODEL，实体渲染方块统一用 INVISIBLE |
+| `level.random` → `level.getRandom()` | 3 | 字段已改 protected |
+| `setHoverName` → `setCustomName` | 2 | |
+| `AbstractMinecart` 包路径 | 1 | `net.minecraft.world.entity.vehicle.AbstractMinecart` → `...vehicle.minecart.AbstractMinecart` |
+| `Player#sendOverlayMessage(Component, boolean)` → `(Component)` | 5 | 第二参 actionBar 已合并进 API |
+| `sendOverlayMessage`/`displayClientMessage` 双参调用 | 5 | |
+| Gson `JsonPrimitive#floatValue()` 误伤回 `getAsFloat()` | 3 | 之前的 NumericTag 改名规则连带改坏了 Gson 调用 |
+
+**又踩到一个 26.4 的「静默移除」**：`BlockEntityType.Builder` 整个内部类没有了。这不是改名，是删除——只能 `new BlockEntityType<>(supplier, Set<Block>)`，多方块场景必须走 Fabric 的 `FabricBlockEntityTypeBuilder`。六个方块实体（弹药箱、枪架、展示柜、靶子、雕像、枪械工作台）都踩了这个。
+
+**剩余 275 条**：`TargetMinecart`(16)、`ModernKineticGunItem`(11)、`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)…… 下一轮处理 `TargetMinecart`（矿车 API 大改：`hurt` → `hurtServer(ServerLevel,...)`、`spawnAtLocation` 必须带 `ServerLevel`、`isInvulnerableTo` 没了、`DamageSource#isIndirect` 没了、`GameRules.RULE_DOENTITYDROPS` 换包）和 `AbstractGunItem` 的 Forge 物品搬运（`ForgeCapabilities.ITEM_HANDLER` + `ItemHandlerHelper` → Fabric `ItemStorage.SIDED`）。

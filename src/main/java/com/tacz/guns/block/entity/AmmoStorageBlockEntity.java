@@ -1,5 +1,7 @@
 package com.tacz.guns.block.entity;
 
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+
 import com.tacz.guns.block.AmmoStorageBlock;
 import com.tacz.guns.init.ModBlocks;
 import com.tacz.guns.inventory.AmmoStorageInventory;
@@ -27,8 +29,8 @@ import com.tacz.guns.fabric.port.IItemHandler;
 import com.tacz.guns.fabric.port.LazyOptional;
 
 public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider {
-    public static final BlockEntityType<AmmoStorageBlockEntity> TYPE = BlockEntityType.Builder.of(AmmoStorageBlockEntity::new,
-            ModBlocks.AMMO_STORAGE.get(), ModBlocks.AMMO_STORAGE_GOLD.get(), ModBlocks.AMMO_STORAGE_DIAMOND.get()).build(null);
+    public static final BlockEntityType<AmmoStorageBlockEntity> TYPE = FabricBlockEntityTypeBuilder.create(AmmoStorageBlockEntity::new,
+            ModBlocks.AMMO_STORAGE.get(), ModBlocks.AMMO_STORAGE_GOLD.get(), ModBlocks.AMMO_STORAGE_DIAMOND.get()).build();
     public static final int MAX_AMMO_TYPES = 27;
 
     private final AmmoStorageInventory inventory = new AmmoStorageInventory(MAX_AMMO_TYPES, this::getCapacityStacks,

@@ -1,5 +1,7 @@
 package com.tacz.guns.block.entity;
 
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+
 import com.tacz.guns.block.GunDisplayCaseBlock;
 import com.tacz.guns.init.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -20,7 +22,7 @@ import net.minecraft.world.phys.AABB;
 public class GunDisplayCaseBlockEntity extends BlockEntity implements GunDisplayBlockEntity {
     public static final int GRID_SIZE = 4;
     public static final int SLOT_COUNT = GRID_SIZE * GRID_SIZE;
-    public static final BlockEntityType<GunDisplayCaseBlockEntity> TYPE = BlockEntityType.Builder.of(GunDisplayCaseBlockEntity::new, ModBlocks.GUN_DISPLAY_CASE.get()).build(null);
+    public static final BlockEntityType<GunDisplayCaseBlockEntity> TYPE = FabricBlockEntityTypeBuilder.create(GunDisplayCaseBlockEntity::new, ModBlocks.GUN_DISPLAY_CASE.get()).build();
     private static final String ITEMS_TAG = "Items";
     private static final String SLOT_TAG = "Slot";
     private static final String ITEM_TAG = "Item";

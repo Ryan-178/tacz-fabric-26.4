@@ -108,7 +108,7 @@ public class AmmoStorageBlock extends BaseEntityBlock {
     private InteractionResult fillAmmoBox(AmmoStorageBlockEntity storage, ItemStack boxStack, IAmmoBox ammoBox, Player player) {
         Identifier ammoId = ammoBox.getAmmoId(boxStack);
         if (ammoId.equals(DefaultAssets.EMPTY_AMMO_ID)) {
-            player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.ammo_box_empty"), true);
+            player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.ammo_box_empty"));
             return InteractionResult.CONSUME;
         }
         int current = ammoBox.getAmmoCount(boxStack);
@@ -120,11 +120,11 @@ public class AmmoStorageBlock extends BaseEntityBlock {
         }
         ItemStack extracted = storage.extractAmmo(ammoId, need, false);
         if (extracted.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.no_ammo_box_stock"), true);
+            player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.no_ammo_box_stock"));
             return InteractionResult.CONSUME;
         }
         ammoBox.setAmmoCount(boxStack, current + extracted.getCount());
-        player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.picked", extracted.getHoverName(), extracted.getCount()), true);
+        player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.picked", extracted.getHoverName(), extracted.getCount()));
         player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON, SoundSource.PLAYERS, 0.8F, 1.0F);
         return InteractionResult.CONSUME;
     }
@@ -163,6 +163,6 @@ public class AmmoStorageBlock extends BaseEntityBlock {
 
     @Override
     public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.DESTROY;
+        return PushReaction.POPPED;
     }
 }

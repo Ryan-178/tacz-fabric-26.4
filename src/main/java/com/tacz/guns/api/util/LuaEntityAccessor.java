@@ -12,7 +12,7 @@ public record LuaEntityAccessor(LivingEntity entity) {
 
     public void sendActionBar(Component message) {
         if (entity instanceof Player player) {
-            player.sendOverlayMessage(message, true);
+            player.sendOverlayMessage(message);
         }
     }
 

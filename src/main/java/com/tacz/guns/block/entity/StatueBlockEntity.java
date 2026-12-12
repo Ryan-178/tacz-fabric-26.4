@@ -1,5 +1,7 @@
 package com.tacz.guns.block.entity;
 
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+
 import com.tacz.guns.init.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,7 +22,7 @@ import net.minecraft.world.phys.AABB;
 import static com.tacz.guns.block.StatueBlock.FACING;
 
 public class StatueBlockEntity extends BlockEntity {
-    public static final BlockEntityType<StatueBlockEntity> TYPE = BlockEntityType.Builder.of(StatueBlockEntity::new, ModBlocks.STATUE.get()).build(null);
+    public static final BlockEntityType<StatueBlockEntity> TYPE = FabricBlockEntityTypeBuilder.create(StatueBlockEntity::new, ModBlocks.STATUE.get()).build();
     private static final String ITEM_TAG = "Item";
     private ItemStack gunItem = ItemStack.EMPTY;
 
@@ -35,9 +37,9 @@ public class StatueBlockEntity extends BlockEntity {
             double x = blockPos.getX() + direction.getStepX() * 0.75 + 0.5;
             double z = blockPos.getZ() + direction.getStepZ() * 0.75 + 0.5;
 
-            double dx = -0.02 + level.random.nextDouble() * 0.04;
-            double dz = -0.02 + level.random.nextDouble() * 0.04;
-            double dy = -0.02 + level.random.nextDouble() * 0.04;
+            double dx = -0.02 + level.getRandom().nextDouble() * 0.04;
+            double dz = -0.02 + level.getRandom().nextDouble() * 0.04;
+            double dy = -0.02 + level.getRandom().nextDouble() * 0.04;
 
             level.addParticle(ParticleTypes.END_ROD, x, blockPos.getY() + 2.25, z, dx, dy, dz);
         }
