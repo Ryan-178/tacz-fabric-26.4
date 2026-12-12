@@ -576,3 +576,29 @@ updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
 - `ItemStack#hasCustomHoverName()` → `has(DataComponents.CUSTOM_NAME)`；`ItemStack#setCustomName(...)` → `set(DataComponents.CUSTOM_NAME, ...)`。
 
 **217 条剩余**：`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)、`ModernKineticGunScriptAPI`(7)。下一轮攻方块实体（`saveAdditional/loadAdditional` 的 `ValueInput/ValueOutput` 细节、`getUpdateTag`、`setChanged` 之外的新接口）和 `LivingEntitySpeedModifier`（属性修饰符 record 化的连锁）。
+
+## 4.21 M4 第十轮：属性修饰符全面 record 化（217 → 207）
+
+`LivingEntitySpeedModifier`（10 条）清零。这个类是持枪减速、超重减速的落点。
+
+26.4 把 `AttributeModifier` 从普通类改成了 **record**：`(Identifier id, double amount, Operation operation)`。
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `AttributeModifier(UUID, String name, double, Operation)` | `AttributeModifier(Identifier, double, Operation)` —— 名称字符串和 UUID 都没了 |
+| `modifier.getAmount()` | `modifier.amount()`（record 访问器） |
+| `AttributeInstance#getModifier(UUID)` / `removeModifier(UUID)` | 全部收 `Identifier`：`getModifier(Identifier)` / `removeModifier(Identifier)` |
+
+做法：两个常量从 `UUID.fromString(...)` 改成 `Identifier.fromNamespaceAndPath(MOD_ID, "extra_gun_speed")` / `"gun_weight_speed"`，其余调用点按新签名调整。语义没变，只是标识方式从随机 UUID 换成了稳定、可读的资源路径。
+
+**顺带摸清了 26.4 的方块实体存档 API**
+
+`BlockEntity#saveAdditional` 现在收 `ValueOutput`、`loadAdditional` 收 `ValueInput`，这两个接口**不是** `CompoundTag` 的别名，方法集差别不小：
+
+- 没有 `contains(key)`，改 `getXxx(key)` 返回 `Optional` 或 `getXxxOr(key, default)`
+- 没有 `getList(key, type)`，改 `childrenListOrEmpty(key)` / `listOrEmpty(key, codec)`
+- 没有 `getByteArray(key)`，只剩 `getIntArray(key)`
+- 没有 `getCompound(key)`，改 `childOrEmpty(key)`
+- 写入侧 `putXxx(key, value)` 保留，但复合结构要走 `store(key, codec, value)`
+
+实现类是 `TagValueInput` / `TagValueOutput`，构造需要 `ProblemReporter`——意味着**在 BlockEntity 内部拿不到一个可以随便 new 的 NBT 视图**，必须按新接口逐个改写。这是下一轮 `GunPegboardBlockEntity`（10）、`GunDisplayCaseBlockEntity`（10）、`TargetBlockEntity`（9）、`AmmoStorageBlockItem`（9）这批的活。
