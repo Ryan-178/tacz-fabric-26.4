@@ -5,6 +5,7 @@ import net.minecraft.world.entity.Entity;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
+import com.tacz.guns.fabric.port.LazyOptional;
 
 /**
  * 替代 Forge 的 {@code DataHolderCapabilityProvider}（Capability + LazyOptional + ICapabilitySerializable）。

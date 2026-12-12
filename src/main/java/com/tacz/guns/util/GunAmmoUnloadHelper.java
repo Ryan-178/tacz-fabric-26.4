@@ -14,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import com.tacz.guns.fabric.port.IItemHandler;
 
 /**
  * 枪械物品的基础卸弹结算，不改变拆卸弹匣配件时的既有退弹规则。

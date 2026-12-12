@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class AmmoBlockConfigRead {
     private static volatile BlockList passThroughBlocks = new BlockList(Set.of(), List.of());
@@ -48,8 +49,8 @@ public final class AmmoBlockConfigRead {
             if (isTag) {
                 // 配置加载时 tag 尚未绑定，缓存 TagKey 可随数据包重载自动匹配新内容。
                 tags.add(BlockTags.create(id));
-            } else if (ForgeRegistries.BLOCKS.containsKey(id)) {
-                blocks.add(ForgeRegistries.BLOCKS.getValue(id));
+            } else if (BuiltInRegistries.BLOCK.containsKey(id)) {
+                blocks.add(BuiltInRegistries.BLOCK.getValue(id));
             } else {
                 GunMod.LOGGER.warn("Ignoring unknown block ID '{}' in ammo.{}", entry, configName);
             }

@@ -15,6 +15,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.EnumMap;
 import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public class InteractKeyConfigRead {
     private static final EnumMap<Type, List<Identifier>> WHITELIST = new EnumMap<>(Type.class);
@@ -34,7 +35,7 @@ public class InteractKeyConfigRead {
     }
 
     public static boolean canInteractBlock(BlockState block) {
-        Identifier blockId = ForgeRegistries.BLOCKS.getKey(block.getBlock());
+        Identifier blockId = BuiltInRegistries.BLOCK.getKey(block.getBlock());
         if (blockId == null) {
             return false;
         }

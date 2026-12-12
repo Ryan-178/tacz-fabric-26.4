@@ -7,6 +7,7 @@ import com.tacz.guns.resource.pojo.BlockIndexPOJO;
 import com.tacz.guns.resource.pojo.data.block.BlockData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public class CommonBlockIndex {
 
@@ -26,7 +27,7 @@ public class CommonBlockIndex {
     private static void checkIndex(BlockIndexPOJO block, CommonBlockIndex index) {
         Identifier id = index.pojo.getId();
         Preconditions.checkArgument(block != null, "index object file is empty");
-        if(!(ForgeRegistries.ITEMS.getValue(id) instanceof BlockItem item)) {
+        if(!(BuiltInRegistries.ITEM.getValue(id) instanceof BlockItem item)) {
             throw new IllegalArgumentException("BlockItem not found for " + block.getName());
         }
         index.block = item;

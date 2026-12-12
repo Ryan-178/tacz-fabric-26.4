@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public class ScriptManager extends SimplePreparableReloadListener<Map<Identifier, Supplier<LuaTable>>> {
-    private static final Marker MARKER = MarkerManager.getMarker("ScriptLoader");
     private volatile Map<Identifier, LuaTable> scriptMap = Map.of();
     private final FileToIdConverter fileToIdConverter;
     private final List<LuaLibrary> libraries;
@@ -66,7 +65,7 @@ public class ScriptManager extends SimplePreparableReloadListener<Map<Identifier
             try {
                 loaded.put(id, loader.get());
             } catch (LuaError error) {
-                GunMod.LOGGER.warn(MARKER, "Failed to load script {}: {}", id, error.getMessage());
+                GunMod.LOGGER.warn("Failed to load script {}: {}", id, error.getMessage());
             }
         });
         scriptMap = Map.copyOf(loaded);

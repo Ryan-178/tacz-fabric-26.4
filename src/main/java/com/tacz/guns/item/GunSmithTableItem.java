@@ -8,7 +8,8 @@ import com.tacz.guns.client.resource.index.ClientBlockIndex;
 import com.tacz.guns.inventory.tooltip.BlockItemTooltip;
 import com.tacz.guns.util.ContentPackOrder;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import com.tacz.guns.fabric.port.BlockEntityWithoutLevelRenderer;
+
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -23,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import javax.annotation.Nonnull;
 import java.util.Optional;
 import java.util.function.Consumer;
+import com.tacz.guns.fabric.port.IClientItemExtensions;
 
 public class GunSmithTableItem extends BlockItem implements BlockItemDataAccessor {
     public GunSmithTableItem(Block block) {

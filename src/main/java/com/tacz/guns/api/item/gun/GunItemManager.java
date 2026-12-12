@@ -4,6 +4,7 @@ import com.google.common.collect.Maps;
 
 import java.util.Collection;
 import java.util.Map;
+import com.tacz.guns.fabric.registry.RegistryEntry;
 
 public class GunItemManager {
     private static final Map<String, RegistryEntry<? extends AbstractGunItem>> GUN_ITEM_MAP = Maps.newHashMap();

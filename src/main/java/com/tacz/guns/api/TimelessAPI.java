@@ -18,6 +18,14 @@ import net.minecraft.world.item.crafting.RecipeType;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import com.tacz.guns.client.resource.GunDisplayInstance;
+import com.tacz.guns.client.resource.index.ClientAmmoIndex;
+import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
+import com.tacz.guns.client.resource.index.ClientAttachmentVariantIndex;
+import com.tacz.guns.client.resource.index.ClientBlockIndex;
+import com.tacz.guns.client.resource.index.ClientGunIndex;
+import com.tacz.guns.client.resource.index.ClientSlotAdapterIndex;
+import com.tacz.guns.client.animation.third.IThirdPersonAnimation;
 
 public final class TimelessAPI {
     public static Optional<GunDisplayInstance> getGunDisplay(ItemStack stack) {

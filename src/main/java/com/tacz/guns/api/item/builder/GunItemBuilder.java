@@ -13,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.EnumMap;
+import com.tacz.guns.fabric.registry.RegistryEntry;
 
 public final class GunItemBuilder {
     private int count = 1;

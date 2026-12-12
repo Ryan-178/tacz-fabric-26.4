@@ -41,7 +41,6 @@ import java.util.zip.ZipFile;
 
 public enum GunPackLoader implements RepositorySource {
     INSTANCE;
-    private static final Marker MARKER = MarkerManager.getMarker("GunPackFinder");
     public PackType packType;
     private boolean firstLoad = true;
 
@@ -61,7 +60,7 @@ public enum GunPackLoader implements RepositorySource {
             try {
                 Files.createDirectories(folder.toPath());
             } catch (Exception e) {
-                GunMod.LOGGER.warn(MARKER, "Failed to init tacz resource directory...", e);
+                GunMod.LOGGER.warn("Failed to init tacz resource directory...", e);
                 return null;
             }
         }
@@ -79,9 +78,9 @@ public enum GunPackLoader implements RepositorySource {
             firstLoad = false;
         }
 
-        GunMod.LOGGER.info(MARKER, "Start scanning for gun packs in {}", resourcePacksPath);
+        GunMod.LOGGER.info("Start scanning for gun packs in {}", resourcePacksPath);
         List<GunPack> gunPacks = scanExtensions(resourcePacksPath);
-        GunMod.LOGGER.info(MARKER, "Found {} possible gunpack(s) and added them to resource set.", gunPacks.size());
+        GunMod.LOGGER.info("Found {} possible gunpack(s) and added them to resource set.", gunPacks.size());
         List<PathPackResources> extensionPacks = new ArrayList<>();
 
         for(GunPack gunPack : gunPacks) {
@@ -149,7 +148,7 @@ public enum GunPackLoader implements RepositorySource {
 //            try (InputStream stream = Files.newInputStream(configPath)) {
 //                return GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), RepositoryConfig.class);
 //            } catch (IOException | JsonSyntaxException | JsonIOException e) {
-//                GunMod.LOGGER.warn(MARKER, "Failed to read config json: {}", configPath);
+//                GunMod.LOGGER.warn("Failed to read config json: {}", configPath);
 //            }
 //        }
 //        // 不存在或者出问题了，新建一个
@@ -158,7 +157,7 @@ public enum GunPackLoader implements RepositorySource {
 //        try (BufferedWriter writer = Files.newBufferedWriter(configPath, StandardCharsets.UTF_8)) {
 //            GSON.toJson(config, writer);
 //        } catch (IOException e) {
-//            GunMod.LOGGER.warn(MARKER, "Failed to init config json: {}", configPath);
+//            GunMod.LOGGER.warn("Failed to init config json: {}", configPath);
 //        }
 //        return config;
 //    }
@@ -169,18 +168,18 @@ public enum GunPackLoader implements RepositorySource {
             PackMeta info = CommonAssetsManager.GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), PackMeta.class);
 
             if (info == null) {
-                GunMod.LOGGER.warn(MARKER, "Failed to read info json: {}", packInfoFilePath.getFileName());
+                GunMod.LOGGER.warn("Failed to read info json: {}", packInfoFilePath.getFileName());
                 return null;
             }
 
             if (info.getDependencies() !=null && !modVersionAllMatch(info)) {
-                GunMod.LOGGER.warn(MARKER, "Mod version mismatch: {}", packInfoFilePath.getFileName());
+                GunMod.LOGGER.warn("Mod version mismatch: {}", packInfoFilePath.getFileName());
                 return null;
             }
 
             return new GunPack(path, info.getName());
         } catch (IOException | JsonSyntaxException | JsonIOException | InvalidVersionSpecificationException exception) {
-            GunMod.LOGGER.warn(MARKER, "Failed to read info json: {}", packInfoFilePath.getFileName());
+            GunMod.LOGGER.warn("Failed to read info json: {}", packInfoFilePath.getFileName());
             GunMod.LOGGER.warn(exception.getMessage());
         }
         return null;
@@ -190,7 +189,7 @@ public enum GunPackLoader implements RepositorySource {
         try(ZipFile zipFile = new ZipFile(path.toFile())){
             ZipEntry extDescriptorEntry = zipFile.getEntry("gunpack.meta.json");
             if (extDescriptorEntry == null) {
-                GunMod.LOGGER.error(MARKER,"Failed to load extension from ZIP {}. Error: {}", path.getFileName(), "No gunpack.meta.json found");
+                GunMod.LOGGER.error("Failed to load extension from ZIP {}. Error: {}", path.getFileName(), "No gunpack.meta.json found");
                 return null;
             }
 
@@ -198,22 +197,22 @@ public enum GunPackLoader implements RepositorySource {
                 PackMeta info = CommonAssetsManager.GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), PackMeta.class);
 
                 if (info == null) {
-                    GunMod.LOGGER.warn(MARKER, "Failed to read info json: {}", path.getFileName());
+                    GunMod.LOGGER.warn("Failed to read info json: {}", path.getFileName());
                     return null;
                 }
 
                 if (info.getDependencies() !=null && !modVersionAllMatch(info)) {
-                    GunMod.LOGGER.warn(MARKER, "Mod version mismatch: {}", path.getFileName());
+                    GunMod.LOGGER.warn("Mod version mismatch: {}", path.getFileName());
                     return null;
                 }
 
                 return new GunPack(path, info.getName());
             } catch (IOException | JsonSyntaxException | JsonIOException | InvalidVersionSpecificationException e) {
-                GunMod.LOGGER.error(MARKER,"Failed to load extension from ZIP {}. Error: {}", path.getFileName(), e);
+                GunMod.LOGGER.error("Failed to load extension from ZIP {}. Error: {}", path.getFileName(), e);
                 return null;
             }
         } catch (IOException e) {
-            GunMod.LOGGER.error(MARKER,"Failed to load extension from ZIP {}. Error: {}", path.getFileName(), e);
+            GunMod.LOGGER.error("Failed to load extension from ZIP {}. Error: {}", path.getFileName(), e);
             return null;
         }
     }
@@ -230,12 +229,12 @@ public enum GunPackLoader implements RepositorySource {
                     gunPack = fromZipPath(entry);
                 }
                 if (gunPack != null) {
-                    GunMod.LOGGER.info(MARKER, "- {}, Main namespace: {}", gunPack.path.getFileName(), gunPack.name);
+                    GunMod.LOGGER.info("- {}, Main namespace: {}", gunPack.path.getFileName(), gunPack.name);
                     gunPacks.add(gunPack);
                 }
             }
         } catch (IOException e) {
-            GunMod.LOGGER.error(MARKER, "Failed to scan extensions from {}. Error: {}", extensionsPath, e);
+            GunMod.LOGGER.error("Failed to scan extensions from {}. Error: {}", extensionsPath, e);
         }
 
         return gunPacks;

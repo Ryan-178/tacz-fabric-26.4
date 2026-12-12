@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class GunPegboardItemConfigRead {
     private static final List<Identifier> WHITELIST = Lists.newArrayList();
@@ -33,7 +34,7 @@ public final class GunPegboardItemConfigRead {
     }
 
     public static boolean canPlace(ItemStack stack) {
-        Identifier itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (itemId == null) {
             return false;
         }

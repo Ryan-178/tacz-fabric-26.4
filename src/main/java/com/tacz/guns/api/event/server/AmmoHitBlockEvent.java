@@ -5,6 +5,7 @@ import com.tacz.guns.entity.EntityKineticBullet;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import com.tacz.guns.fabric.event.Event;
 
 /**
  * 子弹击中方块时触发的事件，目前仅在服务端触发

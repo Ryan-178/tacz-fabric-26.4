@@ -16,7 +16,6 @@ import java.util.Arrays;
 import java.util.Map;
 
 public class CommonGunIndex {
-    private static final Marker MARKER = MarkerManager.getMarker("CommonGunIndex");
     private GunData gunData;
     private String type;
     private GunIndexPOJO pojo;
@@ -105,7 +104,7 @@ public class CommonGunIndex {
         if (scriptId != null && commonAssetsManager != null) {
             index.script = commonAssetsManager.getScript(scriptId);
             if (index.script == null) {
-                GunMod.LOGGER.warn(MARKER, "script '{}' not found", scriptId);
+                GunMod.LOGGER.warn("script '{}' not found", scriptId);
             }
         }
         // 多人客户端没有逻辑脚本，使用服务端同步的回调能力。

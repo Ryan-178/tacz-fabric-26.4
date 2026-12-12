@@ -12,7 +12,8 @@ import com.tacz.guns.resource.index.CommonAmmoIndex;
 import com.tacz.guns.util.ContentPackOrder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import com.tacz.guns.fabric.port.BlockEntityWithoutLevelRenderer;
+
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import com.tacz.guns.fabric.port.IClientItemExtensions;
 
 public class AmmoItem extends Item implements AmmoItemDataAccessor {
     public AmmoItem() {

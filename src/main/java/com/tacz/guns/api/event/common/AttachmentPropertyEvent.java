@@ -2,6 +2,7 @@ package com.tacz.guns.api.event.common;
 
 import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
 import net.minecraft.world.item.ItemStack;
+import com.tacz.guns.fabric.event.Event;
 
 /**
  * 缓存配件属性修改值时触发的事件

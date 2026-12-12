@@ -24,6 +24,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import com.tacz.guns.fabric.port.IItemHandler;
+import com.tacz.guns.fabric.port.LazyOptional;
 
 public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider {
     public static final BlockEntityType<AmmoStorageBlockEntity> TYPE = BlockEntityType.Builder.of(AmmoStorageBlockEntity::new,

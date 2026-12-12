@@ -26,7 +26,6 @@ import java.util.zip.ZipFile;
 
 
 public final class VersionChecker {
-    private static final Marker MARKER = MarkerManager.getMarker("VersionChecker");
     private static final Pattern PACK_INFO_PATTERN = Pattern.compile("^\\w+/pack\\.json$");
     private static final Map<Path, Boolean> VERSION_CHECK_CACHE = Maps.newHashMap();
 
@@ -55,7 +54,7 @@ public final class VersionChecker {
             Info info = CommonAssetsManager.GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), Info.class);
             return modVersionAllMatch(info);
         } catch (IOException | JsonSyntaxException | JsonIOException | InvalidVersionSpecificationException exception) {
-            GunMod.LOGGER.warn(MARKER, "Failed to read info json: {}", packInfoFilePath);
+            GunMod.LOGGER.warn("Failed to read info json: {}", packInfoFilePath);
             GunMod.LOGGER.warn(exception.getMessage());
         }
         return true;
@@ -82,7 +81,7 @@ public final class VersionChecker {
                 }
             } catch (IOException | JsonSyntaxException | JsonIOException |
                      InvalidVersionSpecificationException exception) {
-                GunMod.LOGGER.warn(MARKER, "Failed to read info json: {}", path);
+                GunMod.LOGGER.warn("Failed to read info json: {}", path);
                 GunMod.LOGGER.warn(exception.getMessage());
             }
         }

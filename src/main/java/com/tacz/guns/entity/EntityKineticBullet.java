@@ -77,6 +77,7 @@ import java.util.*;
 import static com.tacz.guns.api.GunProperties.RuntimeOnly.*;
 import static com.tacz.guns.api.event.common.GunDamageSourcePart.ARMOR_PIERCING;
 import static com.tacz.guns.api.event.common.GunDamageSourcePart.NON_ARMOR_PIERCING;
+import com.tacz.guns.fabric.port.IEntityAdditionalSpawnData;
 
 /**
  * 动能武器打出的子弹实体。
@@ -243,7 +244,10 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         this.onBulletTick();
         // 粒子效果
         if (this.level().isClientSide()) {
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AmmoParticleSpawner.addParticle(this));
+            // 26.4 没有 DistExecutor：只在客户端进程里调用（服务端不会走到这里）
+            if (com.tacz.guns.GunMod.isClient()) {
+                AmmoParticleSpawner.addParticle(this);
+            }
         }
         // 子弹模型的旋转与抛物线
         Vec3 movement = this.getDeltaMovement();
