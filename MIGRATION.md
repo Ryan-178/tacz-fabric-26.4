@@ -902,3 +902,91 @@ System chat:   同步数据 key: §a9
 3. 枪声广播：`SoundManager.sendSoundToNearby` 空实现。
 4. 战利品注入：整包删除。
 5. 客户端渲染与骨骼模型：全部占位，M5 主体。
+
+### 4.26 M5 第一阶段：26.4 渲染管线实测 + simplebedrockmodel 移植完成
+
+M5 的第一件事不是写渲染代码，而是**先把 26.4 的渲染 API 摸清**。结论决定了整个 M5 的可行性，也推翻了不少 1.20.1 时代的写法。
+
+**26.4 渲染管线实测（全部用 javap 在 `minecraft-merged.jar` 上验证）**
+
+| 1.20.1 | 26.4 | 影响 |
+|---|---|---|
+| `com.mojang.blaze3d.vertex.PoseStack` | **保留** | 骨骼变换代码几乎原样可用 |
+| `PoseStack#mulPose(Quaternionf)` | `PoseStack#rotate(Quaternionfc)` | 四元数旋转改名；`mulPose(Matrix4fc)` 仍保留 |
+| `com.mojang.blaze3d.vertex.VertexConsumer` | **保留，但改成流式** | `vertex(13 参)` → `addVertex(x,y,z).setColor().setUv().setUv1().setUv2().setNormal()` |
+| `net.minecraft.client.renderer.MultiBufferSource` | **删除** | `bufferSource.getBuffer(type)` 无对应物 |
+| `net.minecraft.client.renderer.RenderType` | 移到 `...renderer.rendertype.RenderType`，静态工厂移到 `RenderTypes` | `RenderType.entityTranslucent(id)` → `RenderTypes.entityTranslucent(id)` |
+| `RenderBuffers#bufferSource()` | **删除** | 不能再随手取一个全局缓冲源 |
+| `SubmitNodeCollector#submitCustomGeometry(PoseStack, RenderType, (Pose, VertexConsumer) -> …)` | **新增** | 这是唯一能画自定义几何的入口 |
+| `BlockEntityRenderer<T>` | `BlockEntityRenderer<T, S extends BlockEntityRenderState>` | 必须配套一个 RenderState 类 |
+| `BlockEntityRenderer#render(...)` | `#extractRenderState(...)` + `#submit(S, PoseStack, SubmitNodeCollector, CameraRenderState)` | 拆成「抽状态 / 提交绘制」两段 |
+| `BlockEntityWithoutLevelRenderer` | **删除** | 物品自定义渲染（枪模手持/GUI）整体不可用，必须改走 `ItemModel` |
+| `net.minecraft.client.renderer.LightTexture` | **删除** | 光照打包改手算 `(block << 4) | (sky << 20)` |
+| `BlockEntityRenderers.register(...)` | 变成 `WritableRegistry<BlockEntityRendererProvider>` 的 bootstrap | 注册要注入注册表，不能直接调静态方法 |
+
+最后两条是 M5 后半段的主要障碍，单独记在 §4.27 的待办里。
+
+**simplebedrockmodel 移植结果**
+
+上游 `simplebedrockmodel-2.2.2-forge+mc1.20.1` 是 107 文件 / 7671 行。移植后 **52 文件 / 3256 行全部编译通过**，Gradle `build` 成功。
+
+保留的（M5 真正需要的）：
+
+- `v1/common/model`：`BedrockModel` / `BedrockBone` / `BedrockCubeBox` / `BedrockCubePerFace`，几何生成
+- `v1/common/resource`：`BedrockModelPOJO` 与全部序列化器，bedrock 的 `geometry.json` 解析
+- `v1/common/animation`：关键帧、`SimpleAnimationState`、`SimpleTransition`
+- `v1/client/model`：`BedrockModelBase` / `BedrockArmorModel` / `EntityModel` / `PositionableModel` / `HandedBedrockModel`
+- `v1/resource`：模型与动画的资源集、重载监听器
+- `v1/util`：矩阵工具
+
+裁掉的（都是 1.20.1 特有或第三方兼容）：
+
+| 裁掉 | 行数 | 原因 |
+|---|---|---|
+| `v1/mixin` | 169 | Forge 的 mixin 配置与 26.4 目标完全不同，需重写而非移植 |
+| `v1/network` | 97 | Forge `SimpleChannel` 同步模型，26.4 走 payload |
+| `v1/event` | 140 | Forge 模组总线事件，Fabric 无对应物 |
+| `v1/client/renderer` | — | `AbstractGeoItemRenderer` / `GeoArmorRenderer` 依赖已删除的 `MultiBufferSource` 与 `BlockEntityWithoutLevelRenderer` |
+| `v1/client/handler` | — | 第一人称手臂 / 相机事件，全部是 Forge `RenderHandEvent` / `ViewportEvent` |
+| `client/compat/epicfight` | — | EpicFight 无 26.4 版本 |
+| `client/compat/sodium` | — | 保留空壳 `SodiumCompat`，`isSodiumInstalled()` 恒 false |
+| `v1/util/RenderHelper` | 90 | `Tesselator.getInstance().getBuilder()` 这套 API 已不存在 |
+| `client/model/SlotModel` | 40 | `EntityModel<T extends EntityRenderState>`，泛型变了；GUI 槽位渲染随 M5 客户端界面重做 |
+
+**新增的渲染桥**
+
+`com.tacz.guns.client.render.BedrockRender`：
+
+```java
+public static void submit(SubmitNodeCollector collector, PoseStack poseStack, RenderType type, Drawer drawer) {
+    collector.submitCustomGeometry(poseStack, type, (pose, consumer) -> {
+        PoseStack tmp = new PoseStack();
+        tmp.last().set(pose);
+        drawer.draw(tmp, consumer);
+    });
+}
+```
+
+`submitCustomGeometry` 只给 `Pose` 不给 `PoseStack`，而骨骼模型所有绘制入口都要 `PoseStack`，所以复制一个只含该 Pose 的临时栈——这与原版 `submitModelPart` 的做法一致。
+
+`com.tacz.guns.client.render.VertexHelper`：把 1.20.1 的 13 参 `vertex(...)` 封装成一次流式写入，几何生成代码不用逐行改成链式。
+
+**验证**
+
+```
+> Task :build
+BUILD SUCCESSFUL in 3m 31s
+
+[Server thread/INFO] Starting minecraft server version 26.4
+[Server thread/INFO] Done (4.123s)!
+System chat: §6[TACZ] §fFabric 26.4 迁移状态
+```
+
+jar 内已打入 5 个嵌套依赖（LuaJ ×2、Commons Math、ForgeConfigAPIPort、**mae 1.1.4**）。`mae` 是上游 `compileOnly` 的关键帧引擎，之前由 Forge 的 jarJar 带入，Fabric 下必须显式声明。
+
+**M5 剩余工作的准确定位（不是"再做点渲染"，而是两处硬结构改动）**
+
+1. **方块实体渲染器注册**：26.4 把渲染器做成注册表（`BlockEntityRenderers.bootstrap(WritableRegistry<...>)`），Fabric 侧没有现成 hook，需要用 mixin 在 `bootstrap` 里追加，或者注入 `createEntityRenderers` 的返回 Map。
+2. **物品渲染**：`BlockEntityWithoutLevelRenderer` 删除后，枪模的手持/GUI 渲染必须实现 `net.minecraft.client.renderer.item.ItemModel` 并注册到 `ItemModels`。这不是改签名，是换体系。
+
+这两项都不影响当前代码的编译与加载，是 M5 下一阶段的入口。

@@ -40,6 +40,9 @@ dependencies {
     implementation include("com.github.FiguraMC.luaj:luaj-core:3.0.8-figura")
     implementation include("com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura")
 
+    // 骨骼动画的关键帧引擎（上游是 compileOnly，由 simplebedrockmodel 的 jarJar 带入）
+    implementation include("com.maydaymemory:mae:1.1.4")
+
     // Forge 里由 Forge 自带，Fabric 环境下需要显式引入（原代码大量使用 @Nullable / @Nonnull）
     compileOnly "com.google.code.findbugs:jsr305:3.0.2"
     annotationProcessor "com.google.code.findbugs:jsr305:3.0.2"
