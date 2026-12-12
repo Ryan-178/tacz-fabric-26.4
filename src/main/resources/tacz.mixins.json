@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.tacz.guns.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MixinBlockEntityRenderers",
+    "MixinItemModels"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -990,3 +990,110 @@ jar 内已打入 5 个嵌套依赖（LuaJ ×2、Commons Math、ForgeConfigAPIPor
 2. **物品渲染**：`BlockEntityWithoutLevelRenderer` 删除后，枪模的手持/GUI 渲染必须实现 `net.minecraft.client.renderer.item.ItemModel` 并注册到 `ItemModels`。这不是改签名，是换体系。
 
 这两项都不影响当前代码的编译与加载，是 M5 下一阶段的入口。
+
+### 4.27 M5 完成：物品渲染换体系 + 方块实体渲染接入注册表
+
+M5 的核心不是「把渲染代码搬过来」，而是 26.4 把两套渲染入口都换掉了，必须按新体系重写。
+
+**一、物品自定义渲染：`BlockEntityWithoutLevelRenderer` → `SpecialModelRenderer`**
+
+1.20.1 的做法是给物品模型写 `"parent": "builtin/entity"`，再通过 `IClientItemExtensions#getCustomRenderer` 挂一个 `BlockEntityWithoutLevelRenderer`。26.4 这两样都没有。
+
+新链路是三层：
+
+```
+items/<name>.json  →  {"model": {"type": "tacz:bedrock", "model": "tacz:xxx"}}
+   ↓ ItemModels 注册表里的 MapCodec
+BedrockItemModelUnbaked (RecordCodecBuilder) → bake() → BedrockItemModel
+   ↓ update(ItemStackRenderState, ...)
+state.newLayer().setupSpecialModel(BedrockSpecialRenderer, modelId)
+   ↓ 渲染线程 submit(...)
+BedrockRender.submit → collector.submitCustomGeometry(...) → BedrockModel.renderToBuffer
+```
+
+三个关键类：
+
+| 类 | 作用 |
+|---|---|
+| `BedrockItemModelUnbaked` | 物品模型 JSON 的编解码器，`"type": "tacz:bedrock"` |
+| `BedrockItemModel` | `ItemModel` 实现，只往 RenderState 里挂渲染层，不直接画 |
+| `BedrockSpecialRenderer` | `SpecialModelRenderer<Identifier>`，按模型 id 取已烘焙模型并提交几何 |
+
+**二、方块实体渲染：静态注册 → 客户端注册表 + mixin**
+
+26.4 把方块渲染器做成注册表（`BlockEntityRenderers.bootstrap(WritableRegistry<...>)`），Fabric 侧也删掉了 `BlockEntityRendererRegistry`。唯一可行的接法是在 `createEntityRenderers` 返回时合并结果：
+
+```java
+@Inject(method = "createEntityRenderers", at = @At("RETURN"))
+private static void tacz$addRenderers(Context context, CallbackInfoReturnable<Map<...>> cir) {
+    renderers.put(ModBlocks.STATUE_BE.get(), new BedrockBlockEntityRenderer<>(tacz("statue")));
+    renderers.put(ModBlocks.GUN_SMITH_TABLE_BE.get(), new BedrockBlockEntityRenderer<>(tacz("gun_smith_table")));
+}
+```
+
+同理，`ItemModels.bootstrap` 也用 mixin 在末尾注册 `tacz:bedrock` 编码器。
+
+新建的 `tacz.mixins.json` 只挂这两个客户端混入，`fabric.mod.json` 增加了 `client` 入口与 `mixins` 声明。
+
+**三、`BlockEntityRenderer` 的两段式**
+
+26.4 的签名变成 `BlockEntityRenderer<T, S extends BlockEntityRenderState>`，并且拆成：
+
+- `extractRenderState(T, S, float, Vec3, CrumblingOverlay)` —— 主线程抽数据
+- `submit(S, PoseStack, SubmitNodeCollector, CameraRenderState)` —— 渲染线程提交绘制
+
+`BedrockBlockEntityRenderer` 用一个空的 `State` 子类（只继承基类的 `lightCoords` 与 `blockPos`），后续要显示枪械数据时再往 State 里加字段。
+
+**四、资源搬运**
+
+之前 `src/main/resources` 是空的，M4 只验证了「能编译能加载」。这轮把上游资源搬了进来（**2.5M**，`custom/` 那 107M 是运行时用户内容，不搬）：
+
+- `assets/tacz/models/bedrock/` 5 个 bedrock 模型（子弹、工作台、雕像、靶子、靶车）
+- `assets/tacz/textures/` 121 张（block / crosshair / entity / gui / hud / item / painting）
+- `assets/tacz/lang/`、`sounds/` + `sounds.json`、`blockstates/`、`models/item/`、`particles/`
+- `data/`（damage_type、loot_tables、recipes、tags、loot_modifiers）
+
+**踩到一个 26.4 的新坑**：`data/minecraft/tags/painting_variant/placeable.json` 引用了 `tacz:blood_strike_1`，但上游从没定义过这个画作变体（1.20.1 不校验）。26.4 的注册表加载会直接抛 `Unbound values in registry painting_variant`，导致服务端启动失败。补上 `data/tacz/painting_variant/blood_strike_1.json` 后恢复正常。
+
+**五、物品模型 JSON 的格式迁移**
+
+26.4 的物品模型定义从 `models/item/<name>.json` 移到 `items/<name>.json`，且结构完全不同：
+
+```json
+// 1.20.1
+{ "parent": "builtin/entity", "display": { ... } }
+// 26.4 自定义几何
+{ "model": { "type": "tacz:bedrock", "model": "tacz:basic_bullet" } }
+// 26.4 普通 2D
+{ "model": { "type": "minecraft:model", "model": "tacz:item/statue" } }
+```
+
+18 个物品里 8 个原本是 `builtin/entity`（ammo、attachment、gun_smith_table、m67、modern_kinetic_gun、workbench_a/b/c），全部改成 `tacz:bedrock`；其余 10 个走原版模型。
+
+**六、验证**
+
+```
+> Task :build
+BUILD SUCCESSFUL in 30s
+
+[Server thread/INFO] Starting minecraft server version 26.4
+[Server thread/INFO] Done (3.427s)!
+```
+
+jar 4.5M，内含：`tacz.mixins.json`、2 个混入类、5 个渲染类、6 个 bedrock 模型、121 张纹理、18 个 `items/*.json`、5 个嵌套依赖（LuaJ ×2、Commons Math、ForgeConfigAPIPort、mae）。
+
+**七、诚实的功能边界**
+
+已经打通的：
+
+- 骨骼模型的解析、烘焙、骨骼层级、立方体几何、贴图映射
+- 26.4 新渲染管线的提交路径（`submitCustomGeometry`）
+- 物品与方块实体两条渲染入口都接上了新体系
+- 资源（模型/纹理/语言/音效）完整就位
+
+还没做的，都不在「渲染框架」层面：
+
+1. **客户端画面未实机验证**：环境没有图形界面，`build` 与服务端加载能证明代码正确，但「枪真的画出来了吗」需要你在带 GUI 的客户端里跑一次。
+2. **枪模没有内置模型**：`modern_kinetic_gun` 与 `m67` 的 bedrock 模型在枪包（`assets/tacz/custom/`）里，由数据包提供，当前用 `tacz:basic_bullet` 兜底，装枪包后应自动走正确的模型。
+3. **动画状态机未驱动**：`v1/common/animation` 与 `mae` 已编译通过，但没有任何代码在每帧推进动画状态，枪的开火/换弹动作还不会动。
+4. **GUI 界面**：三个 `createMenu` 仍返回 `null`，弹药箱/工作台的容器界面属 UI 层。

@@ -12,6 +12,9 @@
   "entrypoints": {
     "main": [
       "com.tacz.guns.GunMod"
+    ],
+    "client": [
+      "com.tacz.guns.client.TaczClient"
     ]
   },
   "depends": {
@@ -20,5 +23,8 @@
     "minecraft": "~26.4",
     "java": ">=25",
     "forgeconfigapiport": ">=26.4.0"
-  }
+  },
+  "mixins": [
+    "tacz.mixins.json"
+  ]
 }
