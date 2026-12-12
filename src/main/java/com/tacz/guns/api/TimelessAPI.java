@@ -44,7 +44,7 @@ public final class TimelessAPI {
         return Optional.empty();
     }
     public static Optional<ClientGunIndex> getClientGunIndex(Identifier gunId) {
-        return Optional.ofNullable(ClientIndexManager.GUN_INDEX.get(gunId));
+        return Optional.ofNullable(ClientIndexManager.getGun(gunId));
     }
     public static Optional<GunDisplayInstance> getGunDisplay(Identifier displayId, Identifier fallbackGunId) {
         if (displayId == null || displayId.equals(DefaultAssets.DEFAULT_GUN_DISPLAY_ID)) {
@@ -58,7 +58,7 @@ public final class TimelessAPI {
         return Optional.of(instance);
     }
     public static Optional<ClientAttachmentIndex> getClientAttachmentIndex(Identifier attachmentId) {
-        return Optional.ofNullable(ClientIndexManager.ATTACHMENT_INDEX.get(attachmentId));
+        return Optional.ofNullable(ClientIndexManager.getAttachment(attachmentId));
     }
     public static Optional<ClientAttachmentVariantIndex> getClientAttachmentVariantIndex(ItemStack attachment) {
         Identifier variantId = com.tacz.guns.util.VariantHelper.getVariant(attachment);
@@ -76,19 +76,19 @@ public final class TimelessAPI {
         if (!valid) {
             return Optional.empty();
         }
-        return Optional.ofNullable(ClientIndexManager.ATTACHMENT_VARIANT_INDEX.get(variantId));
+        return Optional.ofNullable(ClientIndexManager.getAttachmentVariant(variantId));
     }
     public static Optional<ClientAttachmentVariantIndex> getClientAttachmentVariantIndex(Identifier variantId) {
-        return Optional.ofNullable(ClientIndexManager.ATTACHMENT_VARIANT_INDEX.get(variantId));
+        return Optional.ofNullable(ClientIndexManager.getAttachmentVariant(variantId));
     }
     public static Optional<ClientSlotAdapterIndex> getClientSlotAdapterIndex(Identifier adapterId) {
-        return Optional.ofNullable(ClientIndexManager.SLOT_ADAPTER_INDEX.get(adapterId));
+        return Optional.ofNullable(ClientIndexManager.getSlotAdapter(adapterId));
     }
     public static Optional<ClientAmmoIndex> getClientAmmoIndex(Identifier ammoId) {
-        return Optional.ofNullable(ClientIndexManager.AMMO_INDEX.get(ammoId));
+        return Optional.ofNullable(ClientIndexManager.getAmmo(ammoId));
     }
     public static Optional<ClientBlockIndex> getClientBlockIndex(Identifier blockId) {
-        return Optional.ofNullable(ClientIndexManager.BLOCK_INDEX.get(blockId));
+        return Optional.ofNullable(ClientIndexManager.getBlock(blockId));
     }
     public static Set<Map.Entry<Identifier, ClientGunIndex>> getAllClientGunIndex() {
         return ClientIndexManager.getAllGunEntries();

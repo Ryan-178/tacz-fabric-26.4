@@ -1,0 +1,73 @@
+package com.tacz.guns.client.input;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
+
+/**
+ * 枪械操作按键。
+ *
+ * <p>原版只区分「左键开火 / 右键瞄准」，其余动作在 1.20.1 里也是这几个默认键：</p>
+ * <ul>
+ *   <li>R 换弹　　B 切换开火模式　　Z 检视</li>
+ *   <li>X 拉栓　　U 卸下弹匣　　　　V 近战</li>
+ * </ul>
+ *
+ * <p>按键只在客户端注册；服务端不感知键位，收到的都是动作消息。</p>
+ */
+public final class TaczKeyMappings {
+    public static final KeyMapping RELOAD = register("reload", InputConstants.KEY_R);
+    public static final KeyMapping FIRE_SELECT = register("fire_select", InputConstants.KEY_B);
+    public static final KeyMapping INSPECT = register("inspect", InputConstants.KEY_Z);
+    public static final KeyMapping BOLT = register("bolt", InputConstants.KEY_X);
+    public static final KeyMapping UNLOAD = register("unload", InputConstants.KEY_U);
+    public static final KeyMapping MELEE = register("melee", InputConstants.KEY_V);
+
+    private TaczKeyMappings() {
+    }
+
+    private static KeyMapping register(String name, int keyCode) {
+        KeyMapping mapping = new KeyMapping(
+                "key.tacz." + name,
+                InputConstants.Type.KEYBOARD,
+                keyCode,
+                KeyMapping.Category.GAMEPLAY);
+        KeyMappingHelper.registerKeyMapping(mapping);
+        return mapping;
+    }
+
+    /** 触发本 tick 内所有被按下的枪械按键。 */
+    public static void tick(net.minecraft.client.player.LocalPlayer player) {
+        if (player == null) {
+            return;
+        }
+        var operator = com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator.fromLocalPlayer(player);
+        while (RELOAD.consumeClick()) {
+            operator.reload();
+        }
+        while (FIRE_SELECT.consumeClick()) {
+            operator.fireSelect();
+        }
+        while (INSPECT.consumeClick()) {
+            operator.inspect();
+        }
+        while (BOLT.consumeClick()) {
+            operator.bolt();
+        }
+        while (UNLOAD.consumeClick()) {
+            operator.unloadAmmo();
+        }
+        while (MELEE.consumeClick()) {
+            operator.melee();
+        }
+
+        // 右键瞄准：按住即瞄准，松开即退出。这里用按键状态而不是独立 mixin，
+        // 因为瞄准是「持续状态」，每 tick 采一次比每次按下事件更可靠。
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        boolean holdingGun = com.tacz.guns.api.item.IGun.getIGunOrNull(player.getMainHandItem()) != null;
+        boolean wantAim = holdingGun && minecraft.options.keyUse.isDown() && minecraft.mouseHandler.isMouseGrabbed();
+        if (wantAim != operator.isAim()) {
+            operator.aim(wantAim);
+        }
+    }
+}

@@ -1,7 +1,6 @@
 package com.tacz.guns.api.vmlib;
 
 import com.google.common.collect.Maps;
-import com.tacz.guns.api.client.animation.ObjectAnimation;
 import com.tacz.guns.api.client.animation.statemachine.AnimationConstant;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.lib.jse.CoerceJavaToLua;
@@ -36,8 +35,9 @@ public class LuaAnimationConstant implements LuaLibrary {
         }
 
         // 映射 PlayType 枚举
-        for (var playType : ObjectAnimation.PlayType.values()) {
-            constantMap.put(playType.name(), playType.ordinal());
+        int i = 0;
+        for (var playType : new String[]{"loop", "play_once", "hold"}) {
+            constantMap.put(playType, (double) i++);
         }
     }
 

@@ -1,69 +1,109 @@
 package com.tacz.guns.client.resource.index;
 
 import com.tacz.guns.client.resource.GunDisplayInstance;
+import com.tacz.guns.resource.CommonAssetsManager;
+import com.tacz.guns.resource.index.CommonGunIndex;
 import net.minecraft.resources.Identifier;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * <b>M5 占位类</b>：客户端资源索引的全局表。
+ * 客户端资源索引表。
  *
- * <p>服务端代码（{@code TimelessAPI}）只是把这些索引“暴露给附属模组查询”，服务端本来就没有客户端索引，
- * 因此这里全部返回空集合 / null，与 Forge 版在服务端的行为一致。真正的索引在 M5 随资源重载一起实现。</p>
+ * <p>数据源只有一个：{@link CommonAssetsManager}。它在资源重载时把枪包的 JSON 解析成索引，
+ * 客户端再把这些索引包成带显示/动画信息的 {@link ClientGunIndex}。之前这里是一张恒空的表，
+ * 导致客户端永远拿不到 {@code GunData}，射击链路在客户端第一步就断了。</p>
+ *
+ * <p>索引在每次 {@link #rebuild()} 时整体替换，避免重载后残留旧枪包的数据。</p>
  */
 public final class ClientIndexManager {
-    public static final Map<Identifier, ClientGunIndex> GUN_INDEX = Map.of();
-    public static final Map<Identifier, ClientAmmoIndex> AMMO_INDEX = Map.of();
-    public static final Map<Identifier, ClientAttachmentIndex> ATTACHMENT_INDEX = Map.of();
-    public static final Map<Identifier, ClientAttachmentVariantIndex> ATTACHMENT_VARIANT_INDEX = Map.of();
-    public static final Map<Identifier, ClientSlotAdapterIndex> SLOT_ADAPTER_INDEX = Map.of();
-    public static final Map<Identifier, ClientBlockIndex> BLOCK_INDEX = Map.of();
+    private static volatile Map<Identifier, ClientGunIndex> gunIndex = Map.of();
 
     private ClientIndexManager() {
     }
 
+    /** 从服务端索引重建客户端索引；资源重载与登录完成后各调一次。 */
+    public static void rebuild() {
+        com.tacz.guns.resource.ICommonResourceProvider assets = CommonAssetsManager.get();
+        if (assets == null) {
+            gunIndex = Map.of();
+            return;
+        }
+        Map<Identifier, ClientGunIndex> rebuilt = new LinkedHashMap<>();
+        for (Map.Entry<Identifier, CommonGunIndex> entry : assets.getAllGuns()) {
+            rebuilt.put(entry.getKey(), new ClientGunIndex(entry.getKey(), entry.getValue()));
+        }
+        gunIndex = Map.copyOf(rebuilt);
+    }
+
+    public static ClientGunIndex getGun(Identifier id) {
+        return id == null ? null : gunIndex.get(id);
+    }
+
     public static Collection<ClientGunIndex> getAllGuns() {
-        return GUN_INDEX.values();
+        return gunIndex.values();
     }
 
-    public static Collection<ClientAmmoIndex> getAllAmmo() {
-        return AMMO_INDEX.values();
+    public static java.util.Set<Map.Entry<Identifier, ClientGunIndex>> getAllGunEntries() {
+        return gunIndex.entrySet();
     }
 
-    public static Collection<ClientAttachmentIndex> getAllAttachments() {
-        return ATTACHMENT_INDEX.values();
-    }
-
-    public static Collection<ClientAttachmentVariantIndex> getAllAttachmentVariants() {
-        return ATTACHMENT_VARIANT_INDEX.values();
-    }
-
-    public static Collection<ClientSlotAdapterIndex> getAllSlotAdapters() {
-        return SLOT_ADAPTER_INDEX.values();
-    }
-
-    public static GunDisplayInstance getOrCreateGunDisplay(Identifier id) {
+    public static ClientAmmoIndex getAmmo(Identifier id) {
         return null;
     }
 
-    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientGunIndex>> getAllGunEntries() {
-        return GUN_INDEX.entrySet();
+    public static ClientAttachmentIndex getAttachment(Identifier id) {
+        return null;
     }
 
-    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientAmmoIndex>> getAllAmmoEntries() {
-        return AMMO_INDEX.entrySet();
+    public static ClientAttachmentVariantIndex getAttachmentVariant(Identifier id) {
+        return null;
     }
 
-    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientAttachmentIndex>> getAllAttachmentEntries() {
-        return ATTACHMENT_INDEX.entrySet();
+    public static ClientSlotAdapterIndex getSlotAdapter(Identifier id) {
+        return null;
     }
 
-    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientAttachmentVariantIndex>> getAllAttachmentVariantEntries() {
-        return ATTACHMENT_VARIANT_INDEX.entrySet();
+    public static ClientBlockIndex getBlock(Identifier id) {
+        return null;
     }
 
-    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientSlotAdapterIndex>> getAllSlotAdapterEntries() {
-        return SLOT_ADAPTER_INDEX.entrySet();
+    public static Collection<ClientAmmoIndex> getAllAmmo() {
+        return java.util.List.of();
+    }
+
+    public static Collection<ClientAttachmentIndex> getAllAttachments() {
+        return java.util.List.of();
+    }
+
+    public static Collection<ClientAttachmentVariantIndex> getAllAttachmentVariants() {
+        return java.util.List.of();
+    }
+
+    public static Collection<ClientSlotAdapterIndex> getAllSlotAdapters() {
+        return java.util.List.of();
+    }
+
+    public static java.util.Set<Map.Entry<Identifier, ClientAmmoIndex>> getAllAmmoEntries() {
+        return java.util.Set.of();
+    }
+
+    public static java.util.Set<Map.Entry<Identifier, ClientAttachmentIndex>> getAllAttachmentEntries() {
+        return java.util.Set.of();
+    }
+
+    public static java.util.Set<Map.Entry<Identifier, ClientAttachmentVariantIndex>> getAllAttachmentVariantEntries() {
+        return java.util.Set.of();
+    }
+
+    public static java.util.Set<Map.Entry<Identifier, ClientSlotAdapterIndex>> getAllSlotAdapterEntries() {
+        return java.util.Set.of();
+    }
+
+    public static GunDisplayInstance getOrCreateGunDisplay(Identifier id) {
+        ClientGunIndex index = getGun(id);
+        return index == null ? null : index.getDefaultDisplay();
     }
 }

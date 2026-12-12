@@ -5,9 +5,14 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "MixinBlockEntityRenderers",
-    "MixinItemModels"
+    "MixinItemModels",
+    "MixinLocalPlayerGunOperator",
+    "MixinMinecraftGunInput"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "mixins": [
+    "MixinLivingEntityGunOperator"
+  ]
 }

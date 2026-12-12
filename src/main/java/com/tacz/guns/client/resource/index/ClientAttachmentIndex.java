@@ -10,6 +10,11 @@ public class ClientAttachmentIndex {
         return "";
     }
 
+    /** 改装数据；占位实现下没有数据，返回 null。 */
+    public com.tacz.guns.resource.pojo.data.attachment.AttachmentData getData() {
+        return null;
+    }
+
     public float[] getZoom() {
         return new float[]{1.0F};
     }

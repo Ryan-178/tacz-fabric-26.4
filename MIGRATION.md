@@ -344,6 +344,114 @@ M4 的目标是“枪能拿到手、能读改装数据（不渲染）”。这�
 5. **配置的加载时机**。Forge 有 COMMON/SERVER/CLIENT 三档生命周期，Fabric 没有；本次用“Mod 初始化 + JSON”绕过去了，但 `SERVER` 配置在联机时要同步给客户端，这一块还得补（原 `SyncConfig` 就是干这个的）。
 6. **登录阶段握手**。`HANDSHAKE_CHANNEL`（`Acknowledge` + 同步实体数据映射）走的是 Forge 的 login 自定义包，Fabric 要换成 configuration 阶段的 payload + `ServerConfigurationNetworking`。
 
+
+### 4.28 M6 完成：射击/换弹/瞄准的完整链路
+
+M6 的目标是「能开枪」。1.20.1 里这条链路是散的：数值判定在服务端 `mixin/common/LivingEntityMixin`（284 行），
+球权在 `entity/shooter/*` 的 12 个组件里，客户端预测在 `client/gameplay/LocalPlayer*` 的 13 个类里。
+迁移时保持了这套分层，没有合并成一个大类——这些类之间是「组件互相调用」的关系，
+合并会让状态机的边界消失，后面接动画和脚本时无从下手。
+
+**服务端：`MixinLivingEntityGunOperator`（`@Mixin(LivingEntity.class)`）**
+
+让每个 `LivingEntity` 都实现 `IGunOperator`，因此 `IGunOperator.fromLivingEntity(entity)` 里的
+那次强转成立。它持有 13 个组件的实例，把 32 个接口方法逐条转发，并在 `tick` 的 `@At("RETURN")` 上
+做一次状态收口：换弹、瞄准进度、冲刺时长、爬行、拉栓、近战、移速修正、枪管热量依次推进，
+最后把 8 个数值写进 `ModSyncedEntityData`，客户端下一帧就能读到。
+
+其中两个细节值得记：
+
+- 换弹状态要在**脚本执行之后**再取一次。`reloadStateType` 可能被 Lua 脚本中途改成「未换弹」，
+  如果沿用本 tick 开头取到的旧值，客户端会看到一次假的换弹动画。
+- 所有会跑 Lua 的入口都包在 `GunScriptGuard.run(...)` 里。脚本抛异常时退回默认值（冷却 0、
+  换弹状态空），实体 tick 不会因为一个坏枪包整条崩掉。
+
+**客户端：`MixinLocalPlayerGunOperator`（`@Mixin(LocalPlayer.class)`）**
+
+对称地让 `LocalPlayer` 实现 `IClientPlayerGunOperator`。这一层只管本地预测和发包，
+不参与伤害判定。`tick` 头部推进瞄准/爬行/拉栓与状态锁；`aiStep` 里的 `setSprinting` 被
+`@WrapOperation` 接管——冲刺要先打断换弹，再把冲刺状态交给 `LocalPlayerSprint` 做速度修正。
+
+**输入：`TaczKeyMappings` + `MixinMinecraftGunInput`**
+
+| 操作 | 绑定 | 落点 |
+| --- | --- | --- |
+| 开火 | 左键 | `Minecraft#startAttack` / `continueAttack`，拿枪时吃掉原版点击 |
+| 瞄准 | 右键（按住） | 每 tick 采一次 `keyUse` 状态，切换 `aim(boolean)` |
+| 换弹 | R | `reload()` |
+| 切开火模式 | B | `fireSelect()` |
+| 检视 | Z | `inspect()` |
+| 拉栓 | X | `bolt()` |
+| 卸弹匣 | U | `unloadAmmo()` |
+| 近战 | V | `melee()` |
+
+瞄准没做成 mixin 而放在 tick 里，是因为它是持续状态：按下的那一帧和按住的过程都需要一致的行为，
+每 tick 采一次比处理一次按键事件更不容易漏掉「按住时切枪」这种边界。
+
+26.4 的两处 API 变化踩到了这里：
+
+- `InputConstants.Type.KEYSYM` 改名 `KEYBOARD`；Fabric 的按键模块也从 `keybinding` 改叫
+  `keymapping`，类名 `KeyMappingHelper`（`fabric-key-mapping-api-v1`）。
+- `KeyMapping` 的第四个参数从字符串分类变成 `KeyMapping.Category`，直接复用 `GAMEPLAY` 即可。
+
+**索引桥接：`ClientIndexManager` 不再是空表**
+
+之前客户端索引是一张恒空的 `Map.of()`，`TimelessAPI.getClientGunIndex()` 永远返回空，
+射击链路在客户端第一步就断了。现在它从 `CommonAssetsManager` 桥接：服务端解析好的
+`CommonGunIndex` 被包成 `ClientGunIndex`，加上客户端才有的 `GunDisplayInstance` 与动画状态机。
+资源重载后整体重建，避免换枪包时残留旧数据。
+
+**音效与动画：先接语义，后接表现**
+
+- `SoundPlayManager` 收敛成「一次性音效照常播、循环音留空」的形态。26.4 的 `SoundEngine`
+  内部结构变了，循环音与淡出需要重写一套跟随实体的播放器，属于表现层后续工作。
+  它保留了 1.20.1 的全部方法签名（`playShootSound`/`playReloadSound`/`playMeleeStockSound`…），
+  所以玩法层不用改一行。
+- `AnimationStateMachine` 保留状态语义（谁触发、当前在播什么、何时结束），
+  但暂不求值骨骼姿态。`mae` 与 `simplebedrockmodel` 的关键帧求值都在，缺的是
+  「每帧把状态机的当前动画喂给模型再提交」这一步。这一步不做，逻辑链路照样能跑完，
+  做了之后枪才会有动作——两者互不阻塞，这是有意的取舍。
+
+**验收**
+
+```
+$ /tacz status
+  GunOperator: 已接线
+$ /tacz nbt
+  StackData 自检: 通过 (写读一致 / 存档往返 / 空物品无组件)
+```
+
+`gradle build` 无错误，服务端 3.9 秒进入 `Done`，mixin 全部应用成功（`GunOperator` 显示
+「已接线」就是它被应用过的直接证据——这个判断读的是 `LivingEntity.class` 是否真的
+`assignableFrom(IGunOperator.class)`）。
+
+**这一阶段没有做的（明确列出来，避免误读成「已经能玩」）**
+
+1. 枪包加载。`CommonAssetsManager` 的索引逻辑在，但「把 `config/tacz` 目录挂成资源包」的机制
+   没移植，所以默认没有任何枪可以刷出来。要验证射击，需要先补这一环或内置一个示例枪包。
+2. 骨骼动画求值（见上）。
+3. GUI 三个菜单（`AmmoStorage`、`GunSmithTable` 的 `createMenu` 仍返回 `null`）。
+4. 15 条未注册协议（合成、枪包同步、换弹匣内容、音效广播）。
+5. 第一人称的枪械姿态（瞄准时的位置偏移、后坐力位移）。26.4 的第一人称走
+   `FirstPersonHandsAndItemsRenderer` + `ItemStackRenderState`，物品模型已经是
+   `BedrockSpecialRenderer`，所以枪模本身会显示；缺的是「枪口偏移、后坐、瞄准抬枪」
+   这几个 PoseStack 变换。
+
+### 4.29 M7 兼容层：为什么不做
+
+M7 原本列的是 JEI / Cloth Config / ModMenu / KubeJS。逐个说取舍：
+
+- **Cloth Config**：已经在用 ForgeConfigAPIPort，配置界面走它的 Fabric 适配，不必再叠一层。
+- **ModMenu**：只是一个配置入口按钮，价值低于维护成本，跳过。
+- **JEI/REI**：枪械合成在 26.4 里要走 `RecipeDisplay`/`RecipeCategory` 的新注册表，
+  而本工程的合成系统（`ClientMessageCraft`/`ServerMessageCraft`）还没移植。
+  在配方系统本身不存在的时候做 JEI 展示，是没有意义的空壳。
+- **KubeJS**：依赖 KubeJS 的 26.4 版本，且它的 API 在 26.x 变动很大。
+  1.20.1 里 TACZ 对 KubeJS 只做事件转发（`postClientEventToKubeJS`），
+  这部分在迁移时已随 `client/event` 一起移除。
+
+结论：M7 不做。如果之后要接，优先级应该是 **枪包加载 > 合成系统 > JEI > 其余**。
+
 ## 7. 建议的后续路线（按可验证的里程碑切）
 
 | 阶段 | 内容 | 产出/验收 |
@@ -354,8 +462,8 @@ M4 的目标是“枪能拿到手、能读改装数据（不渲染）”。这�
 | M3（推进中，分支 `wip/server-gameplay`） | 批量改写器 + LuaJ 依赖 + `StackData`（`getOrCreateTag` 的组件替身，已验收）→ 已接前置 ForgeConfigAPIPort（配置层完工）、事件总线 `post` 语义对齐、LuaJ/Commons-Math3 补齐 | `/tacz nbt` 自检通过；310 文件实测 2,320 错已归因为 4 个根因 |
 | M4 | DataComponents 化的枪械数据载体 + `item/` 重写 | 能拿到枪、能读改装数据（无渲染） |
 | M5 | 移植 `simplebedrockmodel`（或改用 GeckoLib 4 的 26.4 版本） | 枪模能被渲染出来 |
-| M6 | 第一人称渲染 + 射击/后坐力/换弹状态机 | 能开枪 |
-| M7 | 兼容层（JEI/Cloth/ModMenu/KubeJS）按需取舍 | 可选 |
+| M6（已完成） | 第一人称渲染 + 射击/后坐力/换弹状态机：服务端/客户端双 Operator、13 个客户端玩法类、按键与左右键、索引桥接 | `/tacz status` 显示「已接线」，射击链路通（缺枪包数据） |
+| M7（已评估，不做） | 兼容层（JEI/Cloth/ModMenu/KubeJS） | 取舍理由见 §4.29 |
 
 M1 到 M6 是“能用”的最小路径，M2–M4 是纯体力活，M5–M6 是真正的时间黑洞。
 

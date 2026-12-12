@@ -120,7 +120,75 @@ public final class GunOperatorHooks {
         }
     };
 
-    private static volatile Delegate delegate = NOOP;
+
+    /**
+     * 真实实现：把每条网络消息转发给实体自己实现的 {@code IGunOperator}。
+     *
+     * <p>{@code MixinLivingEntityGunOperator} 已经在每个 {@code LivingEntity} 上装好了这个接口，
+     * 所以这里不需要再持有任何状态，直接转换即可。</p>
+     */
+    private static final Delegate REAL = new Delegate() {
+        private com.tacz.guns.api.entity.IGunOperator op(ServerPlayer player) {
+            return com.tacz.guns.api.entity.IGunOperator.fromLivingEntity(player);
+        }
+
+        @Override
+        public void aim(ServerPlayer player, boolean aim) {
+            op(player).aim(aim);
+        }
+
+        @Override
+        public void zoom(ServerPlayer player) {
+            op(player).zoom();
+        }
+
+        @Override
+        public void fireSelect(ServerPlayer player) {
+            op(player).fireSelect();
+        }
+
+        @Override
+        public void reload(ServerPlayer player) {
+            op(player).reload();
+        }
+
+        @Override
+        public void cancelReload(ServerPlayer player) {
+            op(player).cancelReload();
+        }
+
+        @Override
+        public void bolt(ServerPlayer player) {
+            op(player).bolt();
+        }
+
+        @Override
+        public void melee(ServerPlayer player) {
+            op(player).melee();
+        }
+
+        @Override
+        public void crawl(ServerPlayer player, boolean crawl) {
+            op(player).crawl(crawl);
+        }
+
+        @Override
+        public void draw(ServerPlayer player, Supplier<ItemStack> itemStackSupplier) {
+            op(player).draw(itemStackSupplier);
+        }
+
+        @Override
+        public void shoot(ServerPlayer player, Supplier<Float> pitch, Supplier<Float> yaw, long timestamp, float chargeProgress) {
+            op(player).shoot(pitch, yaw, timestamp, chargeProgress);
+        }
+
+        @Override
+        public void unloadAmmo(ServerPlayer player) {
+            op(player).unloadAmmo();
+        }
+    };
+
+    private static volatile Delegate delegate = REAL;
 
     public static void setDelegate(Delegate newDelegate) {
         delegate = newDelegate == null ? NOOP : newDelegate;
