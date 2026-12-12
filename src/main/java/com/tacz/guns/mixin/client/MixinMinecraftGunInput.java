@@ -27,6 +27,23 @@ public abstract class MixinMinecraftGunInput {
     @Shadow
     public LocalPlayer player;
 
+    /** 开火成功后播一次后坐力动画；模型按手持物品的 bedrock id 取。 */
+    private void tacz$playShootAnimation() {
+        if (player == null) {
+            return;
+        }
+        net.minecraft.resources.Identifier modelId =
+                com.tacz.guns.client.render.BedrockModelIds.of(player.getMainHandItem(), net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "ak47"), true);
+        if (modelId == null) {
+            return;
+        }
+        com.tacz.guns.client.model.AnimatedBedrockModel model =
+                com.tacz.guns.client.model.AnimatedModelCache.get(modelId);
+        if (model != null) {
+            model.play("shoot", false);
+        }
+    }
+
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void tacz$onStartAttack(CallbackInfoReturnable<Boolean> cir) {
         if (player == null) {
@@ -38,6 +55,9 @@ public abstract class MixinMinecraftGunInput {
         }
         IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
         ShootResult result = operator.shoot();
+        if (result == ShootResult.SUCCESS) {
+            tacz$playShootAnimation();
+        }
         // 无论成败都吃掉这次点击：拿枪时左键不应该去挖方块。
         cir.setReturnValue(result == ShootResult.SUCCESS);
     }
@@ -51,7 +71,9 @@ public abstract class MixinMinecraftGunInput {
         if (gun == null) {
             return;
         }
-        IClientPlayerGunOperator.fromLocalPlayer(player).shoot();
+        if (IClientPlayerGunOperator.fromLocalPlayer(player).shoot() == ShootResult.SUCCESS) {
+            tacz$playShootAnimation();
+        }
         ci.cancel();
     }
 }

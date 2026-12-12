@@ -33,10 +33,11 @@ public class BedrockBlockEntityRenderer<T extends BlockEntity> implements BlockE
 
     @Override
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        BedrockModel model = BedrockModelResourceSet.getInstance().getModel(modelId);
-        if (model == null) {
+        com.tacz.guns.client.model.AnimatedBedrockModel animated = com.tacz.guns.client.model.AnimatedModelCache.get(modelId);
+        if (animated == null) {
             return;
         }
+        BedrockModel model = animated.getModel();
         RenderType renderType = RenderTypes.entityCutout(BedrockSpecialRenderer.textureOf(modelId));
         int light = state.lightCoords;
         BedrockRender.submit(collector, poseStack, renderType,

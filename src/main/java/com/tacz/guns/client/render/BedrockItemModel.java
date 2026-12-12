@@ -18,14 +18,18 @@ import net.minecraft.world.item.ItemStack;
  */
 public class BedrockItemModel implements ItemModel {
     private final BedrockSpecialRenderer renderer;
+    private final Identifier defaultModel;
 
     public BedrockItemModel(Identifier defaultModel) {
+        this.defaultModel = defaultModel;
         this.renderer = new BedrockSpecialRenderer(defaultModel);
     }
 
     @Override
     public void update(ItemStackRenderState state, ItemStack stack, ItemModelResolver resolver,
                        ItemDisplayContext context, ClientLevel level, ItemOwner owner, int seed) {
-        state.newLayer().setupSpecialModel(renderer, BedrockModelIds.of(stack, null));
+        // 第三参是 items/*.json 里声明的模型，它比「注册名同名模型」更权威：
+        // modern_kinetic_gun 这个物品对应的是 ak47 的模型，两者名字本来就不一样。
+        state.newLayer().setupSpecialModel(renderer, BedrockModelIds.of(stack, defaultModel, true));
     }
 }

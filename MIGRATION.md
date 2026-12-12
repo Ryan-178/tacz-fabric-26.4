@@ -437,6 +437,123 @@ $ /tacz nbt
    `BedrockSpecialRenderer`，所以枪模本身会显示；缺的是「枪口偏移、后坐、瞄准抬枪」
    这几个 PoseStack 变换。
 
+
+### 4.30 M5 收口：三处回归 + 真实枪模跑通动画
+
+M6 做完回头测 M5，发现「模型资源能加载」这件事其实是不成立的。三处问题叠在一起，
+任何一个都足以让枪模画不出来，而且它们都不会报错——只会安静地什么都不画。
+
+**回归一：`ReloadListenersRegister.registerClient()` 被弄丢了。**
+M6 重写客户端入口时，`TaczClient.onInitializeClient` 只剩下「重建索引」和「注册按键」，
+把 `ReloadListenersRegister.registerClient()` 这一行覆盖掉了。后果是
+`BedrockModelResourceSet` 与 `BedrockAnimationResourceSet` 这两个资源监听器从来没被注册，
+两张表永远是空的。`getModel()` 恒返回 `null`，渲染器于是直接 `return`——
+没有异常，没有日志，就是画不出来。
+
+**回归二：贴图查找只认 `textures/entity/`。**
+bedrock 模型文件本身不含贴图路径，1.20.1 是在各个渲染器里写死的。
+迁移时统一成了一条约定 `<ns>:textures/entity/<path>.png`，但工作台、雕像、靶子的贴图
+实际在 `textures/block/` 下（它们本来就是方块）。于是这五个模型里有四个找不到贴图。
+现在改成按 `block/` → `entity/` → `empty.png` 的顺序探测，探测失败也退回透明贴图，
+不让整块变成紫黑格。
+
+**回归三：items json 里声明的模型被忽略。**
+`BedrockItemModel` 传给 `setupSpecialModel` 的是 `BedrockModelIds.of(stack, null)`，
+第三个参数（items json 里的 `model` 字段）根本没往下传。而枪械物品的注册名统一是
+`modern_kinetic_gun`，模型才是具体的枪型——两者名字不同，于是永远解析成
+`tacz:modern_kinetic_gun` 这个并不存在的模型。现在给 `BedrockModelIds.of` 加了
+`preferFallback` 分支：物品 id 与模型 id 不同名时，以 items json 的声明为准。
+
+**真实枪模：把 ak47 搬进来**
+
+光修回归只能证明「空管线通了」，不能证明「枪能画出来」。于是从默认枪包
+（`custom/tacz_default_gun`）里搬了一整套真实资源：
+
+| 资源 | 来源 | 规模 |
+| --- | --- | --- |
+| `models/bedrock/ak47.json` | `geo_models/gun/ak47_geo.json` | 304 KB，94 骨骼 / 250 立方体 |
+| `animations/ak47.animation.json` | `animations/ak47.animation.json` | 185 KB，16 条动画 |
+| `textures/entity/ak47.png` | `textures/gun/uv/ak47.png` | 37 KB |
+
+16 条动画覆盖了 `static_idle`、`draw`、`put_away`、`switch_auto/semi`、
+`reload_tactical`、`reload_empty`、`inspect`、`shoot`，以及各自的 `_xmag` 变体。
+`items/modern_kinetic_gun.json` 改成指向 `tacz:ak47`，手持枪械时默认就是这把枪。
+
+**动画驱动：`AnimatedBedrockModel` + `AnimatedModelCache`**
+
+链路是「资源集 → 模型 → 时间轴 → Pose → 骨骼」：
+
+```
+BedrockModelResourceSet.getModel(id)       静态骨骼树
+BedrockAnimationResourceSet.getAnimations(id)
+        ↓ 按名字建索引
+AnimatedBedrockModel.play("shoot", false)  建 AnimationRunner，progress = 0
+        ↓ 每 tick
+tick()  progress += 墙钟增量，context.setProgress(...)
+        ↓
+runner.evaluate()  →  Pose（每个骨骼的平移/旋转/缩放）
+        ↓
+model.applyPose(pose)  直接写 BedrockBone 的 x/y/z/rotation/xScale...
+```
+
+两个设计点：
+
+- **必须按模型 id 共享实例**（`AnimatedModelCache`）。骨骼字段是模型对象上的
+  `public` 字段，如果每个物品渲染各建一个模型实例，同一 tick 内会有多份姿态互相覆盖，
+  看起来就是在抖。
+- **动画时间轴单位是纳秒**。mae 的 `AnimationContext.getProgress()` 会被
+  `MathUtil.toSecond` 转成秒去采样关键帧，`maxProgress` 同理。按毫秒喂进去，
+  动画会快 1000 倍。
+
+触发时机：手持枪械且当前没有动画在播 → 回到 `static_idle`（这是枪包里的固定姿势，
+作用是把枪摆到手该在的位置）；开火成功后 → 播一次 `shoot`。
+
+**没有 GPU 怎么验证**
+
+这台机器没有 GL，`gradle runClient` 起不来，所以写了两个不依赖 OpenGL 的自检：
+
+`tools/ModelCheck.java` —— 用库里的 `CLIENT_GSON`（注意不能用裸 `new Gson()`：
+`CubesItem` 的 `uv` 字段同时支持数组与逐面对象两种写法，靠注册的自定义反序列化器区分）
+把 `models/bedrock/` 下所有模型读成 POJO 再构造 `BedrockModel`：
+
+```
+[ok] ak47.json                骨骼 94  立方体 250  包围盒 AABB[-2.5, -1.0, -2.5] -> [2.5, 2.0, 2.5]
+[ok] basic_bullet.json        骨骼  1  立方体   2
+[ok] gun_smith_table.json     骨骼 19  立方体  49
+[ok] statue.json              骨骼 16  立方体  19
+[ok] target.json              骨骼  7  立方体  12
+[ok] target_minecart.json     骨骼 11  立方体  26
+通过 6 个，失败 0 个
+```
+
+`tools/AnimationCheck.java` —— 把 `shoot` 动画的进度推到几个时刻，比较相邻两帧的
+骨骼签名（平移 + 四元数分量）：
+
+```
+解析出动画 16 条: [static_idle, static_auto, static_semi, draw, put_away, ...]
+第一条动画 shoot，时长 0.767 秒
+  t=0.00s  骨骼数 5  最大平移   0.700  与上一帧差异 0.00000
+  t=0.05s  骨骼数 5  最大平移   3.898  与上一帧差异 3.89820
+  t=0.15s  骨骼数 5  最大平移   1.133  与上一帧差异 3.86775
+  t=0.30s  骨骼数 5  最大平移   0.220  与上一帧差异 0.95140
+  t=0.60s  骨骼数 5  最大平移   0.030  与上一帧差异 0.11580
+[ok] 动画求值链路可用：时间轴 → Pose → 骨骼变换
+```
+
+这条曲线就是 AK 的后坐力：第 50 毫秒枪口上跳 3.9 个单位，然后在 300 毫秒内回落，
+600 毫秒基本归位。数字是引擎算出来的，不是写死的，所以它能证明「动画数据确实驱动了骨骼」。
+
+**这一步之后 M5 的实际状态**
+
+- 模型：6 个 bedrock 模型可解析可烘焙，其中 ak47 是真实的 94 骨骼枪模。
+- 动画：16 条动画可解析，时间轴求值链路验证通过，逐帧变化有实测数据。
+- 贴图：按 `block/` → `entity/` → 透明 三级回退，不会出现缺失贴图的紫黑格。
+- 触发：待机与开火两个时机已接。
+- **仍然没有验证的**：实际画面。这台机器没有 GL，`submit` 里的
+  `SubmitNodeCollector.submitCustomGeometry` 是否按预期工作、光照与法线是否正确、
+  第一人称的枪口位置对不对，这些只能上真机看。代码路径与数据链路都是通的，
+  但「通」和「好看」之间还隔着一次真机调试。
+
 ### 4.29 M7 兼容层：为什么不做
 
 M7 原本列的是 JEI / Cloth Config / ModMenu / KubeJS。逐个说取舍：

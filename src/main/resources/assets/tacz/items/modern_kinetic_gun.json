@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "tacz:bedrock",
-    "model": "tacz:basic_bullet"
+    "model": "tacz:ak47"
   }
 }

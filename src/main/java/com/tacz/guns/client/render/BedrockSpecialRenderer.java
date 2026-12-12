@@ -3,6 +3,7 @@ package com.tacz.guns.client.render;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.model.BedrockModel;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.resource.BedrockModelResourceSet;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -33,10 +34,11 @@ public class BedrockSpecialRenderer implements SpecialModelRenderer<Identifier> 
     public void submit(Identifier modelId, PoseStack poseStack, SubmitNodeCollector collector,
                        int light, int overlay, boolean foil, int outlineColor) {
         Identifier id = modelId == null ? defaultModel : modelId;
-        BedrockModel model = BedrockModelResourceSet.getInstance().getModel(id);
-        if (model == null) {
+        com.tacz.guns.client.model.AnimatedBedrockModel animated = com.tacz.guns.client.model.AnimatedModelCache.get(id);
+        if (animated == null) {
             return;
         }
+        BedrockModel model = animated.getModel();
         RenderType renderType = RenderTypes.entityCutout(textureOf(id));
         BedrockRender.submit(collector, poseStack, renderType,
                 (pose, consumer) -> model.renderToBuffer(pose, consumer, light, overlay));
@@ -52,8 +54,26 @@ public class BedrockSpecialRenderer implements SpecialModelRenderer<Identifier> 
         return BedrockModelIds.of(stack, defaultModel);
     }
 
-    /** 模型 id 对应的贴图：{@code <ns>:textures/entity/<path>.png}，与上游 bedrock 模型资源放一起。 */
+    /**
+     * 模型 id 对应的贴图。
+     *
+     * <p>bedrock 模型文件本身不带贴图路径，1.20.1 是在渲染器里写死的。迁移后统一按约定找：
+     * 先找 {@code textures/block/<path>.png}（工作台、雕像、靶子这类方块模型），
+     * 再找 {@code textures/entity/<path>.png}（弹药、弹道这类实体模型），
+     * 都没有就退回 {@code textures/entity/empty.png}——宁可画成透明，也不要让整块变成紫黑格。</p>
+     */
     public static Identifier textureOf(Identifier modelId) {
-        return Identifier.fromNamespaceAndPath(modelId.getNamespace(), "textures/entity/" + modelId.getPath() + ".png");
+        String namespace = modelId.getNamespace();
+        String path = modelId.getPath();
+        var resources = Minecraft.getInstance().getResourceManager();
+        Identifier blockTexture = Identifier.fromNamespaceAndPath(namespace, "textures/block/" + path + ".png");
+        if (resources.getResource(blockTexture).isPresent()) {
+            return blockTexture;
+        }
+        Identifier entityTexture = Identifier.fromNamespaceAndPath(namespace, "textures/entity/" + path + ".png");
+        if (resources.getResource(entityTexture).isPresent()) {
+            return entityTexture;
+        }
+        return Identifier.fromNamespaceAndPath(namespace, "textures/entity/empty.png");
     }
 }
