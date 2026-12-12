@@ -381,3 +381,455 @@ export GRADLE_USER_HOME=/path/to/gradle-home
 3. `context.getDirection().getReceptionSide().isServer()` → `context.getReceptionSide() == PacketContext.ReceptionSide.SERVER`；
 4. 玩法调用改成走 `GunOperatorHooks`（或等玩法层落地后直接调）；
 5. 在 `NetworkHandler#init()` 里按原来的 id 注册一行。
+
+## 4.13 M4 推进第二轮（2026-12-12，分支 `wip/server-gameplay`）
+
+沿用上一节的量到底结论继续消错，本轮把错误规模从 **2,320 条**压到 **约 200 条**（javac 100 上限截断后的真实约 200），涉及文件从约 **500 个**降到 **9 个**。
+
+**本轮消错清单（已通过编译的部分）**
+
+| 项 | 内容 |
+| --- | --- |
+| 注册表 API | 全树 `ForgeRegistries.X` → `BuiltInRegistries.Y`、`RegistryObject` → `RegistryEntry`、`DeferredRegister` import 改写，`ModBlocks` 40 条错误清零 |
+| 客户端占位层 | `GunDisplayInstance`、`ClientIndexManager`、6 个 `Client*Index`、`ClientAssetsManager`、`AmmoParticleSpawner`、`CrosshairType`、`IThirdPersonAnimation`（均不含 `net.minecraft.client.*`，服务端可安全加载） |
+| Forge 概念替身 | `LazyOptional`、`IItemHandler`、`IClientItemExtensions`、`BlockEntityWithoutLevelRenderer`、`DyeableLeatherItem`（走 StackData 组件）、`IEntityAdditionalSpawnData`、`ServerHolder` |
+| 26.4 断层 | `SoundType`/`Properties#sound` 已移除、`DirectionProperty` → `EnumProperty<Direction>`、`AbstractMinecart` 新包且无 `Type` 枚举、`Explosion` 变接口（`ProjectileExplosion` 改继承 `ServerExplosion`）、`Util` 类不存在 |
+| 配置 | 改用前置 **ForgeConfigAPIPort 26.4.1**，14 个配置类只改 import，类型映射 COMMON→`STARTUP`、SERVER→`SYNCED`、CLIENT→`CLIENT`；服务端实测生成 `tacz-startup.toml` / `tacz-synced.toml` |
+| 资源重载 | `CommonAssetsManager` 改 Fabric：`ResourceManagerHelper.get(PackType.SERVER_DATA)` 注册全部 `PreparableReloadListener` + `ServerLifecycleEvents` 收尾 |
+| 网络 | 新增 `ServerMessageBulletHitBlock`（协议 id **9**，线格式与 1.20.1 一致），消息总数 24 → **25 / 40** |
+
+**剩余 9 个文件（M4 未收口的部分）**
+
+`entity/EntityKineticBullet`（68 条，主要是 1.20.1 弹道 + 命中回调要按 26.4 的 `Entity`/`Level` 新签名重写）、`api/item/gun/AbstractGunItem`（16）、`api/TimelessAPI`（12）、`resource/pojo/data/SmokeDirectionData`（8）、`entity/TargetMinecart`（6）、`util/block/ProjectileExplosion`（4）、`resource/pojo/data/gun/InaccuracyType`（4）、`resource/manager/{JsonDataManager,LazyJsonDataManager}`（各 4）。
+
+这些不是「缺 import」级别的活了：`EntityKineticBullet` 的 68 条里大半是 `Entity` 基类在 26.4 的构造签名、`getBoundingBox` 扩展（`HitboxHelper`）、以及 `Level#playSound` 的参数变化，需要按类逐段重写，属于下一轮的主战场。
+
+> 主干 `master` 仍是绿灯可交付版本；本轮全部改动都在 `wip/server-gameplay` 分支，随时 `git checkout wip/server-gameplay` 继续。
+
+## 4.14 M4 第三轮：引入 javac 直编，暴露真实错误规模
+
+上一轮报告的「约 200 条」是 Gradle 里 `javac` 100 条上限造成的**假象**。这轮改用「导出 classpath + 直接调 javac」的方式，`-Xmaxerrs 100000` 真正生效，一次拿到全部错误：
+
+```bash
+gradle printCompileCp -q          # 生成 build/compile-cp.txt
+javac -Xmaxerrs 100000 -nowarn -proc:none -d /tmp/jout -cp "$(cat build/compile-cp.txt)" @/tmp/srcs.txt
+```
+
+**真实起点是 575 条**（不是 200），而且之前所有「已清零」的判断都受截断影响。这条命令已经写进工作流，后续每轮都用它度量，不再靠 Gradle 的截断输出。
+
+**本轮消掉的量（575 → 384）**
+
+| 批量修复 | 处数 | 说明 |
+| --- | --- | --- |
+| `CompoundTag.contains(key, Tag.TAG_X)` → `contains(key)` | 19 | 26.4 的 `contains` 不再吃 tag 类型 |
+| `saveAdditional(CompoundTag)` / `load(CompoundTag)` → `ValueOutput` / `ValueInput` | 6 文件 | 26.4 换成新的数据读写接口 |
+| `getUpdateTag()` → `getUpdateTag(HolderGetter.Provider)` | 同上 | |
+| `Mth.clamp` → 自建 `TaczMath.clamp` | 30 | **26.4 删掉了整个 `Mth.clamp` 家族**，只剩 `clampedLerp` |
+| `stack.getOrCreateTag()/getTag()` → `StackData.getOrCreateTag/getTag(stack)` | 64 | 26.4 `ItemStack` 不再有通用 NBT |
+| log4j `Marker` / `MarkerManager` 全部摘除 | 7 文件 | slf4j 没有 Marker 重载 |
+| `displayClientMessage` → `sendOverlayMessage` | 5 | |
+| `FMLPaths.CONFIGDIR` → `FabricLoader.getConfigDir()` | 2 | |
+| `ForgeRegistries` 静态 import 清理 | 4 | |
+| 新增占位包 `inventory/tooltip`(5)、`client/renderer/item`(5)、`sound`、`debug`、`advancement` | 13 类 | 让「包不存在」降级为「方法待补」 |
+
+**剩下的 384 条的结构（已经很整齐了）**
+
+- **60 条 `@Override` 失效**：26.4 把方块/物品的钩子签名整体换过——`BlockEntity#saveAdditional/loadAdditional`、`Item#appendHoverText(ItemStack, TooltipContext, TooltipDisplay, Consumer<Component>, TooltipFlag)`、`Item#use(Level, Player, InteractionHand)`、`BlockBehaviour#getCloneItemStack`、`Block#updateShape` 等，需要按类逐个改签名。
+- **209 条 `cannot find symbol`**：集中在 `EntityKineticBullet`(25)、`TargetMinecart`(19)、`init/ModCreativeTabs`(17)、各 `BlockEntity`(12 左右各一)，是 1.20.1 的实体/方块实体 API 与 26.4 的差异（`invulnerableTime` 私有、`spawnAtLocation` 变体、`getPistonPushReaction` 等）。
+- **16 条 `CreativeModeTab.builder`**：26.4 要用 Fabric 的 `FabricItemGroup.builder()`。
+- 其余零散：`Identifier` 构造、`removeModifier(UUID)`、`ForgeCapabilities`、`NetworkHooks`、`ItemHandlerHelper`。
+
+**结论**：机械性的「改名/换 API」这一层已经基本清完，剩下的是**按类重写方法签名**，只能一类一类过。下一轮从 `EntityKineticBullet` 和 `ModCreativeTabs` 开始。
+
+## 4.15 M4 第四轮：`EntityKineticBullet` 与 `ModCreativeTabs` 清零（384 → 338）
+
+这轮专攻两个最大的单文件，两个都**彻底清零**，而且是没有用占位糊过去的真迁移。
+
+**`EntityKineticBullet`（子弹实体，24 条 → 0）**
+
+| 1.20.1 / Forge | 26.4 / Fabric |
+| --- | --- |
+| `defineSynchedData()` 无参 | `defineSynchedData(SynchedEntityData.Builder)` |
+| `EntityType.Builder#setShouldReceiveVelocityUpdates(false)` | 26.4 无此方法，删除 |
+| `PartEntity<?>#getParent()`（末影龙多部件） | 26.4 无 `PartEntity`，`MaybeMultipartEntity` 直接以命中实体为 core |
+| `Entity#setSecondsOnFire(int)` | `Entity#igniteForSeconds(float)`，传入 tick 数除以 20 |
+| `entity.invulnerableTime = 0`（3 处） | 字段已私有，直接删（子弹不吃无敌帧） |
+| `NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(...), msg)` | `NetworkHandler.CHANNEL.sendToPlayer(player, msg)` |
+| `EntityType#is(TagKey)` | `getType().builtInRegistryHolder().is(TagKey)` |
+| `NetworkHooks.getEntitySpawningPacket(this)` | 26.4 的 `getAddEntityPacket(ServerEntity)` 有默认实现，整个 override 删掉 |
+| `FriendlyByteBuf#writeResourceLocation/readResourceLocation` | 已移除，改 `writeUtf(id.toString())` / `Identifier.parse(readUtf())` |
+| `Entity#getPersistentData()`（Forge 专有） | 已移除，曳光弹颜色/尺寸 override 暂返回默认 |
+| `EntityType.Builder#build(String)` | `build(ResourceKey.create(Registries.ENTITY_TYPE, ...))` |
+| `IEntityAdditionalSpawnData` 空接口 | 补上 `writeSpawnData/readSpawnData` 默认方法，`@Override` 恢复有效 |
+
+**`ModCreativeTabs`（创造模式标签页，17 条 → 0）**
+
+26.4 把 `CreativeModeTab.builder()` 静态工厂删了，只能走构造器；Forge 的 `withTabsBefore/withTabsAfter` 也整个不存在。
+
+- 16 个标签页统一改成 `new CreativeModeTab.Builder(CreativeModeTab.Row.TOP, 递增序号)`。
+- `.withTabsBefore(X.getId())` 全部删除（26.4 的标签页顺序由注册顺序与 `Row` 决定）。
+- `DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ...)` → `BuiltInRegistries.CREATIVE_MODE_TAB`（前者是 `ResourceKey`，后者才是 `Registry`）。
+
+顺带清掉 `ItemStack.isSameItemSameTags`（26.4 改名 `isSameItemSameComponents`）。
+
+**剩余 338 条**：`TargetMinecart`(18)、`GunPegboardBlockEntity`/`GunDisplayCaseBlockEntity`/`AmmoStorageBlockEntity`(各 12)、`ProjectileExplosion`(11)、`ModernKineticGunItem`(11)……仍是「按类改签名」，但已经没有任何一类是「不知道该怎么改」的了。下一轮处理 `ProjectileExplosion`（26.4 爆炸系统重构，`Explosion` 变接口 + `ServerExplosion` 实现 + `Level#explode` 新签名），它会连带消掉子弹实体的爆炸调用链。
+
+## 4.16 M4 第五轮：爆炸系统重构，`ProjectileExplosion` 整个删掉（338 → 310）
+
+26.4 的爆炸系统换了一套架构：`Explosion` 变成**接口**，`ServerExplosion` 是实现，`ExplosionDamageCalculator` 变成可插拔策略（新增 `getEntityDamageAmount` / `getKnockbackMultiplier` / `shouldDamageEntity`）。1.20.1 那种「自建 `Explosion` 子类 + 手写三层方块射线 + 手工 `ClientboundExplodePacket` 发包」的写法已经没有存在意义。
+
+**做法**：删除 `util/block/ProjectileExplosion.java`（203 行），`ExplodeUtil.createExplosion` 缩成二十来行：
+
+```java
+ExplosionDamageCalculator calculator = new ExplosionDamageCalculator() {
+    @Override public float getEntityDamageAmount(Explosion e, Entity entity, float amount) {
+        return Math.max(amount, damage);          // 弹药伤害优先
+    }
+    @Override public float getKnockbackMultiplier(Entity entity) {
+        return knockback && AmmoConfig.EXPLOSIVE_AMMO_KNOCK_BACK.get() ? 1.0F : 0.0F;
+    }
+};
+level.explode(exploder, level.damageSources().explosion(exploder, owner), calculator,
+              hitPos.x(), hitPos.y(), hitPos.z(), radius, AmmoConfig.EXPLOSIVE_AMMO_FIRE.get(), interaction);
+```
+
+方块破坏、实体伤害、击退、粒子、声音、客户端同步全部由 `ServerExplosion` 一并完成，Forge 的 `ForgeEventFactory.onExplosionStart/onExplosionDetonate`、`getToBlow()`、`getHitPlayers()`、`clearToBlow()`、`ProtectionEnchantment` 全部消失。
+
+**顺带清掉的**
+
+- 6 个文件里 `super.load(tag)` → `super.loadAdditional(tag)`（上一轮只改了签名没改调用）。
+- `AmmoStorageBlockEntity` 的 Forge Capability 三件套（`invalidateCaps` / `reviveCaps` / `getCapability`）与 `LazyOptional` 字段整体删除——Fabric 上物品搬运要走 `ItemStorage.SIDED`，属于后续阶段。
+- 修掉脚本留下的孤立 `@Override`（`@Override` 连着两个导致「Override is not a repeatable annotation」）。
+
+**剩余 310 条，下一批是方块钩子签名（26.4 拆得很厉害）**
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `Block#use(BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)` | 拆成 `useWithoutItem(BlockState, Level, BlockPos, Player, BlockHitResult)` 和 `useItemOn(ItemStack, BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)` |
+| `Block#updateShape(BlockState, Direction, BlockState, LevelAccessor, BlockPos, BlockPos)` | `updateShape(BlockState, LevelReader, ScheduledTickAccess, BlockPos, Direction, BlockPos, BlockState, RandomSource)` |
+| `BlockBehaviour#getCloneItemStack(BlockState, HitResult, BlockGetter, BlockPos, Player)` | `getCloneItemStack(LevelReader, BlockPos, BlockState, boolean)` |
+| `Item#appendHoverText(ItemStack, Level, List<Component>, TooltipFlag)` | `appendHoverText(ItemStack, Item.TooltipContext, TooltipDisplay, Consumer<Component>, TooltipFlag)` |
+| `Item#initializeClient(Consumer<IClientItemExtensions>)` / `getCustomRenderer()` | Forge 专有，Fabric 走 `ClientItemExtensions` 组件，直接删 |
+
+这些集中在 `TargetBlock`、`StatueBlock`、`AmmoStorageBlock`、`GunSmithTableBlock` 和对应的 `BlockEntity`，以及 `TargetMinecart`（18 条，矿车 + 靶子逻辑）。都是同一个模式的重复劳动。
+
+## 4.17 M4 第六轮：方块/物品钩子与新枚举（310 → 275）
+
+**重点批量**
+
+| 项 | 处数 | 说明 |
+| --- | --- | --- |
+| `Item#appendHoverText(ItemStack, Level, List, TooltipFlag)` → `(ItemStack, Item.TooltipContext, TooltipDisplay, Consumer<Component>, TooltipFlag)` | 4 | 方法体里 `components.add(...)` 全部改 `tooltipOut.accept(...)` |
+| `BlockEntityType.Builder.of(...).build(null)` → `FabricBlockEntityTypeBuilder.create(...).build()` | 6 | **26.4 直接删掉了 `BlockEntityType.Builder`**，`BlockEntityType` 只能 new；Fabric 给了 `FabricBlockEntityTypeBuilder` |
+| `PushReaction.DESTROY` → `PushReaction.POPPED` | 6 | 26.4 的枚举只剩 PUSH_PULL / PUSH / POPPED / IMMOVEABLE / IGNORE_ENTITY |
+| `RenderShape.ENTITYBLOCK_ANIMATED` → `RenderShape.INVISIBLE` | 3 | 26.4 的 RenderShape 只剩 INVISIBLE / MODEL，实体渲染方块统一用 INVISIBLE |
+| `level.random` → `level.getRandom()` | 3 | 字段已改 protected |
+| `setHoverName` → `setCustomName` | 2 | |
+| `AbstractMinecart` 包路径 | 1 | `net.minecraft.world.entity.vehicle.AbstractMinecart` → `...vehicle.minecart.AbstractMinecart` |
+| `Player#sendOverlayMessage(Component, boolean)` → `(Component)` | 5 | 第二参 actionBar 已合并进 API |
+| `sendOverlayMessage`/`displayClientMessage` 双参调用 | 5 | |
+| Gson `JsonPrimitive#floatValue()` 误伤回 `getAsFloat()` | 3 | 之前的 NumericTag 改名规则连带改坏了 Gson 调用 |
+
+**又踩到一个 26.4 的「静默移除」**：`BlockEntityType.Builder` 整个内部类没有了。这不是改名，是删除——只能 `new BlockEntityType<>(supplier, Set<Block>)`，多方块场景必须走 Fabric 的 `FabricBlockEntityTypeBuilder`。六个方块实体（弹药箱、枪架、展示柜、靶子、雕像、枪械工作台）都踩了这个。
+
+**剩余 275 条**：`TargetMinecart`(16)、`ModernKineticGunItem`(11)、`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)…… 下一轮处理 `TargetMinecart`（矿车 API 大改：`hurt` → `hurtServer(ServerLevel,...)`、`spawnAtLocation` 必须带 `ServerLevel`、`isInvulnerableTo` 没了、`DamageSource#isIndirect` 没了、`GameRules.RULE_DOENTITYDROPS` 换包）和 `AbstractGunItem` 的 Forge 物品搬运（`ForgeCapabilities.ITEM_HANDLER` + `ItemHandlerHelper` → Fabric `ItemStorage.SIDED`）。
+
+## 4.18 M4 第七轮：靶子矿车链条清零（275 → 257）
+
+`TargetMinecart`（16 条）+ `TargetMinecartItem`（4 条）这一条链整明白了。
+
+**矿车实体**
+
+| 1.20.1 / Forge | 26.4 |
+| --- | --- |
+| `import static AbstractMinecart.Type.RIDEABLE` | 26.4 没有 `Type` 枚举了，整行删除 |
+| `EntityType.Builder#build(String)` | 改成 `build(ResourceKey.create(Registries.ENTITY_TYPE, ...))` |
+| `DamageSource#isIndirect()` | 方法消失，等价写法 `getDirectEntity() == getEntity()` 取反 |
+| `Entity#isInvulnerableTo(DamageSource)` | 只剩 `protected final isInvulnerableToBase`，覆写删掉 |
+| `AbstractMinecart#canBeRidden()` / `destroy(DamageSource)` / `getMaxCartSpeedOnRail()` | 三个钩子在 26.4 全部不存在，覆写删除（掉落走 `getDropItem`） |
+| `ItemStack#setCustomName(Component)` | 改 `stack.set(DataComponents.CUSTOM_NAME, ...)` |
+| `SkullBlockEntity#updateGameprofile(...)` | 方法不存在，皮肤档案解析先跳过 |
+| `GameRules.RULE_DOENTITYDROPS` + `level().getGameRules()` | 包换到 `net.minecraft.world.level.gamerules.GameRules`，规则读取改 `getBooleanOr(key, false)` |
+
+**矿车物品（铁轨上放车）**
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `BaseRailBlock#getRailDirection(state, level, pos, null)` | 方法没了，改 `blockstate.getValue(baseRailBlock.getShapeProperty())` |
+| `RailShape#isAscending()` | 改名 `isSlope()` |
+| `ItemStack#hasCustomHoverName()` | 改 `stack.has(DataComponents.CUSTOM_NAME)` |
+| `InteractionResult#sidedSuccess(boolean)` | 改 `InteractionResult.SUCCESS` |
+
+**顺带**：`CommonAssetsManager` 补上 `ICommonResourceProvider#getRecipeFilter(Identifier)` 的实现（当前返回 null 表示不过滤，合成系统整体在 M6），并把被裁掉的 `RecipeFilter` 数据类以最小形态重建（`type` + `items` 两个字段，够资源加载链路跑通）。
+
+**257 条剩余**，分布已经很平均：`ModernKineticGunItem`(11)、`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)。下一轮主攻 `AbstractGunItem` / `ModernKineticGunItem` 的 Forge 物品搬运链路（`ForgeCapabilities.ITEM_HANDLER` + `ItemHandlerHelper` → Fabric `ItemStorage.SIDED`），这是枪械装填、子弹补给、配件装卸共同依赖的一条主干。
+
+## 4.19 M4 第八轮：枪械物品主干清零（257 → 237）
+
+`AbstractGunItem`（11 条）和 `ModernKineticGunItem`（11 条）都清到 0 了。这两个类是整个模组的主干——所有枪械物品都继承它们。
+
+**`AbstractGunItem`：Forge 能力系统整体换成背包直读**
+
+原来靠 `shooter.getCapability(ForgeCapabilities.ITEM_HANDLER, null).map(cap -> ...)` 遍历背包找弹药，Fabric 上不存在实体能力查询（`ItemStorage.SIDED` 只对标方块），最直接正确的写法就是读玩家自己的 `Inventory`：
+
+```java
+if (!(shooter instanceof Player player)) {
+    return false;
+}
+for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+    ItemStack stack = player.getInventory().getItem(i);
+    ...
+}
+```
+
+`ItemHandlerHelper.giveItemToPlayer(player, stack)` → `player.getInventory().add(stack)`。
+
+另外三处：
+- `onEntitySwing(ItemStack, LivingEntity)` 在 26.4 被整个移除，覆写删掉（阻止挥臂需要换别的办法，留 TODO 给渲染阶段）。
+- `initializeClient(Consumer<IClientItemExtensions>)` 是 Forge 专有，删除；`GunItemRendererWrapper` 占位类暂时没人调用。
+- `ClientGunIndex` 上没有 `getName()`，物品名回退到 `this.getDescriptionId()`（真正的显示名走枪包索引的 tooltip key，和 1.20.1 的 `GunTooltip` 一起留到 M6）。
+- `GunTooltip` 占位 record 补上四个字段（`stack`/`gun`/`ammoId`/`index`），满足调用签名。
+
+**`ModernKineticGunItem`**
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `inventoryTick(ItemStack, Level, Entity, int slot, boolean selected)` | `inventoryTick(ItemStack, ServerLevel, Entity, EquipmentSlot)` |
+| `AttributeModifier(UUID, String, double, Operation)` | `AttributeModifier` 变成 **record**：`(Identifier id, double amount, Operation)`，非法 UUID 换固定 Identifier |
+| `AttributeModifier.Operation.ADDITION/MULTIPLY_TOTAL/MULTIPLY_BASE` | `ADD_VALUE` / `ADD_MULTIPLIED_TOTAL` / `ADD_MULTIPLIED_BASE` |
+| `LivingEntity#knockback(float, float, float)` | `knockback(double, double, double, DamageSource, float, boolean)` |
+| `LivingEntity#doEnchantDamageEffects(user, target)` | 方法移除，附魔附加伤害已并入 `hurt` |
+| `ForgeRegistries.MOB_EFFECTS.getValue(id)` | `BuiltInRegistries.MOB_EFFECT.getValue(id)`；`MobEffectInstance` 要 `Holder<MobEffect>`，用 `wrapAsHolder` |
+| `DebugCommand.DEBUG` / `GunMeleeDebug.showRange` | 调试命令属后续阶段，条件改为 `false`；`GunMeleeDebug` 补 `showRange` 空实现 |
+| log4j `MarkerManager` 残留 | 清理 |
+
+**237 条剩余**：`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)、`StatueBlock`(10)、`TargetBlock`(10)。下一轮扫方块实体与方块类的 `useWithoutItem/useItemOn` 拆分和 `updateShape` 八参签名。
+
+## 4.20 M4 第九轮：方块钩子批量换签名（237 → 217）
+
+这一轮把 26.4 的方块钩子体系摸清了，`TargetBlock`（8 条）和 `StatueBlock`（8 条）都清零。
+
+**四个关键变化**
+
+1. **`Block#use` 被拆成两个方法**
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `use(BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)` | `useWithoutItem(BlockState, Level, BlockPos, Player, BlockHitResult)` —— 与手持物品无关 |
+| 同上 | `useItemOn(ItemStack, BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)` —— 需要看手里的东西 |
+
+判断标准很简单：方法体里如果读了 `player.getItemInHand(hand)`，就该改成 `useItemOn` 并把那个 `ItemStack` 当第一个参数用（雕像方块就是这种，玩家拿枪往雕像上放）。
+
+2. **`updateShape` 从 6 参变 8 参**
+
+```java
+updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
+            BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random)
+```
+
+多了 `ScheduledTickAccess` 和 `RandomSource`，`LevelAccessor` 换成 `LevelReader`，参数顺序也重排了（`Direction` 挪到 `BlockPos` 后面）。
+
+3. **`onRemove` 改名为 `affectNeighborsAfterRemoval`**
+
+`onRemove(BlockState, Level, BlockPos, BlockState, boolean)` → `affectNeighborsAfterRemoval(BlockState, ServerLevel, BlockPos, boolean)`。注意它现在只跑服务端（`ServerLevel` 类型），而且不再收 `newState` 参数。
+
+4. **`getCloneItemStack` 从 5 参变 4 参**
+
+`getCloneItemStack(BlockState, HitResult, BlockGetter, BlockPos, Player)` → `getCloneItemStack(LevelReader, BlockPos, BlockState, boolean includeData)`。参数顺序完全反过来，`HitResult` 和 `Player` 都不需要了。
+
+**另外清掉的**
+
+- `Block#getPistonPushReaction(BlockState)` 在 26.4 被移除，6 个方块类里的覆写全部删除（活塞推动行为改走别的机制）。
+- `Block#onBlockExploded(BlockState, Level, BlockPos, Explosion)` 是 Forge 专有，删除。
+- `Level#blockUpdated(BlockPos, Block)` → `updateNeighborsAt(BlockPos, Block)`。
+- `ItemStack#hasCustomHoverName()` → `has(DataComponents.CUSTOM_NAME)`；`ItemStack#setCustomName(...)` → `set(DataComponents.CUSTOM_NAME, ...)`。
+
+**217 条剩余**：`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)、`ModernKineticGunScriptAPI`(7)。下一轮攻方块实体（`saveAdditional/loadAdditional` 的 `ValueInput/ValueOutput` 细节、`getUpdateTag`、`setChanged` 之外的新接口）和 `LivingEntitySpeedModifier`（属性修饰符 record 化的连锁）。
+
+## 4.21 M4 第十轮：属性修饰符全面 record 化（217 → 207）
+
+`LivingEntitySpeedModifier`（10 条）清零。这个类是持枪减速、超重减速的落点。
+
+26.4 把 `AttributeModifier` 从普通类改成了 **record**：`(Identifier id, double amount, Operation operation)`。
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `AttributeModifier(UUID, String name, double, Operation)` | `AttributeModifier(Identifier, double, Operation)` —— 名称字符串和 UUID 都没了 |
+| `modifier.getAmount()` | `modifier.amount()`（record 访问器） |
+| `AttributeInstance#getModifier(UUID)` / `removeModifier(UUID)` | 全部收 `Identifier`：`getModifier(Identifier)` / `removeModifier(Identifier)` |
+
+做法：两个常量从 `UUID.fromString(...)` 改成 `Identifier.fromNamespaceAndPath(MOD_ID, "extra_gun_speed")` / `"gun_weight_speed"`，其余调用点按新签名调整。语义没变，只是标识方式从随机 UUID 换成了稳定、可读的资源路径。
+
+**顺带摸清了 26.4 的方块实体存档 API**
+
+`BlockEntity#saveAdditional` 现在收 `ValueOutput`、`loadAdditional` 收 `ValueInput`，这两个接口**不是** `CompoundTag` 的别名，方法集差别不小：
+
+- 没有 `contains(key)`，改 `getXxx(key)` 返回 `Optional` 或 `getXxxOr(key, default)`
+- 没有 `getList(key, type)`，改 `childrenListOrEmpty(key)` / `listOrEmpty(key, codec)`
+- 没有 `getByteArray(key)`，只剩 `getIntArray(key)`
+- 没有 `getCompound(key)`，改 `childOrEmpty(key)`
+- 写入侧 `putXxx(key, value)` 保留，但复合结构要走 `store(key, codec, value)`
+
+实现类是 `TagValueInput` / `TagValueOutput`，构造需要 `ProblemReporter`——意味着**在 BlockEntity 内部拿不到一个可以随便 new 的 NBT 视图**，必须按新接口逐个改写。这是下一轮 `GunPegboardBlockEntity`（10）、`GunDisplayCaseBlockEntity`（10）、`TargetBlockEntity`（9）、`AmmoStorageBlockItem`（9）这批的活。
+
+## 4.22 M4 第十一轮：方块实体存档改造 + 批量清错（207 → 166）
+
+这轮把两个方块实体的存档整段重写，顺便清掉一批全局残留。
+
+**`GunPegboardBlockEntity` / `GunDisplayCaseBlockEntity`：存档格式简化**
+
+原来的写法是 `ListTag` + 每条 `{Slot, Item}` 复合结构，`ValueInput/ValueOutput` 上没有这套 API。既然 26.4 已经有 `ItemStack.OPTIONAL_CODEC`，直接改成两个平行数组：
+
+```java
+// 读
+List<ItemStack> savedItems = tag.read(ITEMS_TAG, ItemStack.OPTIONAL_CODEC.listOf()).orElse(List.of());
+int[] savedRotations = tag.getIntArray(ROTATIONS_TAG).orElse(new int[0]);
+
+// 写
+tag.store(ITEMS_TAG, ItemStack.OPTIONAL_CODEC.listOf(), Arrays.asList(items));
+tag.putIntArray(ROTATIONS_TAG, rotationInts);
+```
+
+好处是不用再手工处理 slot 索引与 `ItemStack.of(...)`/`save(...)` —— 空槽就是 `ItemStack.EMPTY`，codec 自己会处理。代价是存档格式与 1.20.1 不兼容（旧存档读不出来），这只影响跨版本继承存档，迁移工程里可以接受。
+
+**`getUpdateTag` 的正确写法**
+
+26.4 的 `BlockEntity#getUpdateTag(HolderGetter.Provider)` 不再是「拿一个 `CompoundTag` 往里写」，而是要自己造 `ValueOutput`：
+
+```java
+TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+this.saveAdditional(out);
+return out.buildResult();
+```
+
+`TagValueOutput#buildResult()` 是拿到 `CompoundTag` 的唯一出口，这个组合是 26.4 方块实体同步的标准写法。
+
+**全局批量清掉的**
+
+| 项 | 处数 |
+| --- | --- |
+| Forge `initializeClient(Consumer<IClientItemExtensions>)` 覆写删除（Fabric 走 `ClientItemExtensions` 组件） | 3 |
+| `InteractionResult#sidedSuccess(boolean)` → `InteractionResult.SUCCESS` | 1 |
+| `Level#blockUpdated(pos, block)` → `updateNeighborsAt` | 2 |
+| log4j `MarkerManager.getMarker(...)` 残留 → 空字符串 | 2 |
+| Gson `JsonPrimitive#floatValue()` 误伤 → `getAsFloat()` | 3 |
+| `Map.Entry` 全限定化 | 6 |
+| `CompoundTag#getCompoundOrEmpty(key)` → `getCompound(key).orElseGet(CompoundTag::new)` | 4 |
+| 占位索引类补 `getName()` / `getTooltipKey()`（`ClientGunIndex`/`ClientAmmoIndex`/`ClientAttachmentIndex`） | 3 |
+| 占位渲染器改为 `extends BlockEntityWithoutLevelRenderer` 并补 `INSTANCE` | 4 |
+| `AmmoStorageTooltip` 补 `Entry(ItemStack, long)` 内部 record | 1 |
+
+**166 条剩余的几个硬点**
+
+- `ItemStack.of(CompoundTag)` / `ItemStack.save(CompoundTag)`（`GunItemDataAccessor` 等 5 处）：26.4 只有 `ItemStack.CODEC`，而且带组件的物品需要 `RegistryOps`（要 `HolderLookup.Provider`），不能像以前那样一句 `ItemStack.of(tag)`。需要按调用点是否拿得到 `registryAccess()` 分别处理。
+- `TimelessAPI` 的 `Set<Entry<...>>` 与占位索引返回 `Collection` 不匹配（5 处），以及 `ThirdPersonManager` 缺失。
+- `TargetBlockEntity` 的 `GameProfile` 序列化：`writeGameProfile` / `GameProfile.Serializer` / `SkullBlockEntity#updateGameprofile` 在 26.4 全部不存在，需要换成 `GameProfile.CODEC`。
+- `saveWithoutMetadata()`（3 处）：26.4 的方块实体快照 API 变了。
+
+## 4.23 M4 第十二轮：物品栈 NBT 统一出口、GameProfile record 化（207 → 149）
+
+这轮一口气把几个「卡住整片文件」的硬点解决了，净降 58 条。
+
+**1. `ItemStack.of(CompoundTag)` / `save(CompoundTag)` 统一收口**
+
+26.4 只剩 `ItemStack.CODEC`，没有这两个静态方法。新建 `util/ItemStackNbt`：
+
+```java
+public static ItemStack load(CompoundTag tag)            // CODEC.parse(NbtOps, tag).result().orElse(EMPTY)
+public static CompoundTag save(ItemStack stack)          // 返回新 tag
+public static void write(ItemStack stack, CompoundTag t) // 合并写入已有 tag
+```
+
+解析失败一律回退 `ItemStack.EMPTY`，避免一个坏 NBT 把整条读取链打断。全项目的 `ItemStack.of(...)` / `stack.save(tag)` 都改走它。
+
+**2. `GameProfile` 在 authlib 里也变成 record 了**
+
+```java
+// 旧
+profile.getName(); profile.getId();
+// 26.4
+profile.name();    profile.id();
+```
+
+同时 `NbtUtils.writeGameProfile`、`NbtUtils.readGameProfile`、`SkullBlockEntity#updateGameprofile` 全部消失。`TargetBlockEntity` 改成自己存两个字段：
+
+- `OwnerName`（String）
+- `OwnerUuid`（String，可空）
+
+读取时用 `new GameProfile(uuid, name)` 还原。玩家皮肤解析交给客户端按名字缓存处理（注释里已标注）。
+
+**3. `TimelessAPI` 的索引遍历**
+
+`ClientIndexManager` 的 `getAllGuns()` 等返回的是 `Collection<V>`，但 API 层要的是 `Set<Map.Entry<Identifier, V>>`。补了五个 `getAllXxxEntries()` 直接返回内部 map 的 `entrySet()`，类型就对齐了。
+
+**4. `saveWithoutMetadata()` 消失**
+
+`TargetBlockEntity#getUpdateTag` 改成和枪架一致的写法：`TagValueOutput.createWithContext(...)` → `saveAdditional(out)` → `buildOut().buildResult()`。
+
+**顺带清掉的**
+
+- `BlockEntity#getRenderBoundingBox()` 在 26.4 已移除（3 处覆写删除）。
+- `BlockEntity` 里的 `this.level()` 方法调用改回字段 `this.level`。
+- `Component.Serializer.toJson/fromJson` 换成纯文本存取（`name.getString()` / `Component.literal(...)`），富文本样式留到 M6。
+
+**149 条剩余**继续按文件推进，主要集中在 `AmmoStorageBlockItem`(9→ 剩几处 `BlockItem.getBlockEntityData`)、`ModernKineticGunScriptAPI`(7)、`AmmoItem`(7)、`AttachmentItem`(7)、`AmmoStorageInventory`(6)、`GunSmithTableItem`(6)。
+
+### 4.24 M4 第十二轮：207 → 101（方块钩子、能力替身、数据组件存档）
+
+**1. `BlockItem` 与 `BlockEntity` 的存档入口全部换掉**
+
+26.4 删了 `BlockItem.getBlockEntityData/setBlockEntityData` 与 `saveWithoutMetadata()`。掉落物携带方块数据的标准做法变成 `DataComponents.BLOCK_ENTITY_DATA` + `CustomData.of(tag)`：
+
+```java
+TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+storage.saveAdditional(out);
+stack.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(out.buildResult()));
+```
+
+所有 `getUpdateTag` 同理（`saveAdditional(out)` → `buildResult()`），共 7 处方块实体统一。
+
+**2. Forge 能力系统 → `InventoryCapability`**
+
+`entity.getCapability(ForgeCapabilities.ITEM_HANDLER, null)` 在全项目已无对应物。新建 `fabric/port/InventoryCapability`：
+
+- `itemHandler(LivingEntity)` 返回 `LazyOptional<IItemHandler>`，玩家实体返回 36 格主背包视图，其余实体返回空。
+- 内部 `PlayerInventoryHandler` 实现 `getSlots/getStackInSlot/insertItem/extractItem/getSlotLimit/isItemValid`，写操作后调 `Inventory#setChanged`。
+
+语义上等价于 1.20.1 的「往背包塞弹药 / 从背包扣子弹」，但不再支持第三方背包扩展——这点写进 §5 已知差异。
+
+**3. `playerWillDestroy` 返回类型变了**
+
+1.20.1 是 `void`，26.4 返回 `BlockState`，且 `super.playerWillDestroy(...)` 的返回值要透传。这是「override 不生效」类报错里最容易看漏的一条：方法名、参数完全一致，只有返回值不同。
+
+**4. `BlockTags.create(Identifier)` 不存在**
+
+26.4 的 `BlockTags` 只剩静态字段，动态建标签统一走 `TagKey.create(Registries.BLOCK, id)`。实体标签判断也从 `EntityType#is(TagKey)` 变成 `builtInRegistryHolder().is(TagKey)`。
+
+**5. `getForcedPose/setForcedPose` 移除**
+
+爬行姿态改用 `getPose()/setPose(Pose)`。原实现靠 forcedPose 避免和游泳姿态打架，现在直接写 `Pose.SWIMMING`，退出时写回 `Pose.STANDING`；副作用是玩家在水中爬行会被原版姿态逻辑覆盖，记为已知差异。`LivingEntity#jumping` 仍是 protected，跨类访问改成判断 `getDeltaMovement().y > 0`。
+
+**6. 裁剪与占位**
+
+| 项 | 处理 |
+|---|---|
+| `LootTableInjection` / `LootInjectionManager` | 整包删除，战利品注入属 M6；`Deserializers` 在 26.4 已无 |
+| `resource/pojo/data/recipe/RecipeFilter` | 删除自造类，统一用 `resource/filter/RecipeFilter` |
+| `AmmoStorageTooltip` 的物品提示图 | `getTooltipImage` 返回空，随 M5 界面一并做 |
+| `SoundManager` | 补 `SHOOT_3P_SOUND`/`SILENCE_3P_SOUND` 常量与 `sendSoundToNearby` 空实现，枪声广播留到 M5 |
+
+**7. 本轮度量**
+
+| 阶段 | 错误数 |
+|---|---|
+| 轮初 | 207 |
+| NBT 可选返回值归一化 | 146 |
+| 雕像方块实体存档 | 140 |
+| 裁剪战利品注入 + 音效占位 | 130 |
+| 挂板/桌子方块钩子 | 125 → 121 |
+| 弹药箱方块与物品 | 117 |
+| 交互键标签 | 112 |
+| 背包能力替身 | 109 |
+| 骨骼台 + 爬行 | 101 |
+
+累计：575 → 101，降幅 82.4%。

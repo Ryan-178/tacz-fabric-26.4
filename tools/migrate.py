@@ -112,6 +112,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--packages", nargs="*", default=None, help="要迁移的顶层包（默认全部除 skip）")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-overwrite", action="store_true", help="目标已存在则跳过（保护手工适配过的文件）")
     parser.add_argument("--list-rules", action="store_true")
     args = parser.parse_args()
 
@@ -139,6 +140,9 @@ def main():
             new = migrate_text(text, stats, str(rel))
             files += 1
             if not args.dry_run:
+                if args.no_overwrite and dst.exists():
+                    stats["skipped-existing"] += 1
+                    continue
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 dst.write_text(new, encoding="utf-8")
 

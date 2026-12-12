@@ -11,6 +11,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.tacz.guns.fabric.registry.DeferredRegister;
 
 /**
  * TACZ 的 Fabric 26.4 入口（对应 1.20.1 的 {@code @Mod(GunMod.MOD_ID)} 构造器）。

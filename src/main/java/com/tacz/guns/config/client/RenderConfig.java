@@ -67,7 +67,7 @@ public class RenderConfig {
         HIT_PARTICLE_MAX_DISTANCE = builder.defineInRange("HitParticleMaxDistance", 64, 0, Integer.MAX_VALUE);
 
         builder.comment("The crosshair when holding a gun");
-        CROSSHAIR_TYPE = builder.defineEnum("CrosshairType", CrosshairType.DOT_1);
+        CROSSHAIR_TYPE = builder.defineEnum("CrosshairType", CrosshairType.DOT);
 
         builder.comment("The starting position of the hit marker");
         HIT_MARKET_START_POSITION = builder.defineInRange("HitMarketStartPosition", 4d, -1024d, 1024d);

@@ -9,7 +9,7 @@ import net.minecraft.sounds.SoundEvent;
 
 /**
  * 移植自 1.20.1。改动只有注册器的来源：
- * {@code DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ...)} → {@code BuiltInRegistries.SOUND_EVENT}。
+ * {@code DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, ...)} → {@code BuiltInRegistries.SOUND_EVENT}。
  */
 public class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUNDS =

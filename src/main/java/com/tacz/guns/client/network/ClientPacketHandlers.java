@@ -17,6 +17,14 @@ public final class ClientPacketHandlers {
     private ClientPacketHandlers() {
     }
 
+    /** 弹孔/火花：M5 的 {@code HitBlockEffectHandler} 落地前只记日志。 */
+    public static void onBulletHitBlock(com.tacz.guns.network.message.ServerMessageBulletHitBlock message) {
+        if (Minecraft.getInstance().level == null) {
+            return;
+        }
+        GunMod.LOGGER.debug("[TACZ] 子弹命中方块 {} 方向 {}", message.getBlockPos(), message.getDirection());
+    }
+
     /** 对应 1.20.1 {@code ServerMessageLevelUp#onLevelUp} 里被注释掉的 Toast 逻辑。 */
     public static void onGunLevelUp(int level, ItemStack gun) {
         if (Minecraft.getInstance().player == null) {
