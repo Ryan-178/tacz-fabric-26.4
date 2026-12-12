@@ -833,3 +833,72 @@ stack.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(out.buildResult()));
 | 骨骼台 + 爬行 | 101 |
 
 累计：575 → 101，降幅 82.4%。
+
+### 4.25 M4 收口：101 → 0，Gradle 全绿，服务端加载验证通过
+
+这一轮把剩余 101 条错误按「同一类 API 变化」分组，逐个模式消灭，最终 **javac 直编 0 错误、Gradle `build` BUILD SUCCESSFUL、26.4 专用服务端成功启动并正常关闭**。
+
+**验证证据**
+
+```
+> Task :jar
+> Task :build
+BUILD SUCCESSFUL in 35s
+
+[Server thread/INFO] Starting minecraft server version 26.4
+[Server thread/INFO] Done (4.131s)! For help, type "help"
+System chat: §6[TACZ] §fFabric 26.4 迁移状态
+System chat:   版本: §a1.2.0-fabric-26.4
+System chat:   信道消息: §a25 §7/ 40 (1.20.1 的完整协议)
+System chat:   同步数据 key: §a9
+```
+
+产物：`build/libs/tacz-fabric-26.4-1.2.0-fabric-26.4.jar`（3.8M，478 个 class）。
+
+**本轮消灭的错误类型**
+
+| 类型 | 数量 | 处理 |
+|---|---|---|
+| `CompoundTag#getCompound(int)` 变 Optional（`ListTag` 也是） | 2 | `.orElseGet(CompoundTag::new)` |
+| `LazyOptional` 缺 `map` | 2 | 补 `map(Function)` |
+| `Item#getMaxStackSize(ItemStack)` → `getDefaultMaxStackSize()` | 1 | 覆写改名 |
+| Gson `floatValue()` | 2 | `getAsFloat()` |
+| `Identifier.fromNamespaceAndPath(String)` 单参 | 2 | `Identifier.parse(String)` |
+| `new Identifier(String)` | 1 | `Identifier.parse` |
+| `Item#getTagElement(String)` | 1 | 走 `CUSTOM_DATA` 组件 |
+| `Item#getDefaultTooltipHideFlags` | 1 | 返回 0 |
+| `CompoundTag#contains(k, type)` | 1 | `contains(k)` |
+| `Item#appendHoverText` 在匿名类里 | 1 | 五参 + `Consumer#accept` |
+| `Item#verifyTagAfterLoad` | 1 | 删除覆写 |
+| `BlockTags.create/ItemTags.create` | 3 | `TagKey.create(Registries.BLOCK/ITEM, id)` |
+| `EntityType#is(TagKey)` | 2 | `builtInRegistryHolder().is(tag)` |
+| `DeferredRegister.create(ResourceKey, ...)` | 1 | 传 `BuiltInRegistries.ENTITY_TYPE` |
+| `Registry#getHolderOrThrow` | 1 | `get(key).orElseThrow()` |
+| `Direction.getNearest(d,d,d)` | 1 | `getApproximateNearest` |
+| `ServerPlayer#latency` | 1 | 常量 50ms 占位 |
+| `LivingEntity#walkDist/walkDistO` | 2 | `walkAnimation.speed(1.0F)` |
+| `MinecraftServer#tickTimes` | 1 | `getAverageTickTimeNanos()` |
+| `NetworkHooks.openScreen` 带 buf | 2 | `player.openMenu(provider)` |
+| `TypedEntityData` 构造 | 1 | `TypedEntityData.of(type, tag)` |
+| Forge `CraftingHelper` / `ModList` / `FMLPaths` | 4 | 删或换 FabricLoader |
+| KubeJS 事件钩子 | 2 | 删调用 |
+| `playerWillDestroy` 返回 `BlockState` | 2 | 透传 super 返回值 |
+| `updateShape` 八参 | 3 | 补 `ScheduledTickAccess`/`RandomSource` |
+| `getAnalogOutputSignal` 四参 | 2 | 加 `Direction` |
+| 客户端占位类缺方法 | 6 | 补 `getDefaultDisplay/getIronZoom/getZoom/isActive/getName` |
+| `GsonHelper.fromJson(Reader, Class)` | 3 | `JsonParser.parseReader` |
+| `log4j Marker` | 2 | 全摘 |
+
+**工程状态变化**
+
+- `wip/server-gameplay` 已合入 `master`，两个分支同一提交（`5dddb12`）。M4 从「实验分支」转为「可交付主线」。
+- 之前 `master` 绿灯只代表「骨架能编译」，现在是**整个 799 文件的原版功能代码**都能编译并加载。
+- 服务端启动后 `/tacz status` 报 `GunOperator: 未接线（网络通、玩法未移植）`，这是当前唯一诚实的功能缺口说明。
+
+**M4 之后剩下的真实缺口**（不是编译问题，是功能移植）
+
+1. GUI：`createMenu` 全部返回 `null`（枪械工作台、弹药箱、改装台）。
+2. 物品提示图：`getTooltipImage` 返回空。
+3. 枪声广播：`SoundManager.sendSoundToNearby` 空实现。
+4. 战利品注入：整包删除。
+5. 客户端渲染与骨骼模型：全部占位，M5 主体。
