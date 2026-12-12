@@ -22,7 +22,6 @@ import java.util.Map;
 public class LootInjectionManager extends SimplePreparableReloadListener<Map<Identifier, List<JsonElement>>> {
     private final Map<Identifier, List<LootTableInjection>> injections = Maps.newHashMap();
     private final Gson gson = CommonAssetsManager.GSON;
-    private final Marker marker = MarkerManager.getMarker("LootInjection");
     private final FileToIdConverter fileToIdConverter = FileToIdConverter.json("tacz_loot_injectors");
 
     @Override
@@ -42,7 +41,7 @@ public class LootInjectionManager extends SimplePreparableReloadListener<Map<Ide
                         injections.computeIfAbsent(lootTable, key -> new java.util.ArrayList<>()).add(injection);
                     }
                 } catch (JsonParseException | IllegalArgumentException e) {
-                    GunMod.LOGGER.error(marker, "Failed to load loot injection {}", id, e);
+                    GunMod.LOGGER.error("Failed to load loot injection {}", id, e);
                 }
             }
         }

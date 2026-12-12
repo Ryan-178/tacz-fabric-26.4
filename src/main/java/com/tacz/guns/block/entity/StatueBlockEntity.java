@@ -71,21 +71,21 @@ public class StatueBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void load(CompoundTag tag) {
+    public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.load(tag);
-        if (tag.contains(ITEM_TAG, Tag.TAG_COMPOUND)) {
+        if (tag.contains(ITEM_TAG)) {
             this.gunItem = ItemStack.of(tag.getCompoundOrEmpty(ITEM_TAG));
         }
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
         tag.put(ITEM_TAG, gunItem.save(new CompoundTag()));
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
         CompoundTag tag = super.getUpdateTag();
         tag.put(ITEM_TAG, gunItem.save(new CompoundTag()));
         return tag;

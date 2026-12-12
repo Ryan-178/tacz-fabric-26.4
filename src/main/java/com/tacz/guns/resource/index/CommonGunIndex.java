@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.index;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.common.base.Preconditions;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.item.gun.FireMode;
@@ -39,7 +41,7 @@ public class CommonGunIndex {
         Preconditions.checkArgument(gunIndexPOJO != null, "index object file is empty");
         Preconditions.checkArgument(StringUtils.isNoneBlank(gunIndexPOJO.getType()), "index object missing type field");
         index.type = gunIndexPOJO.getType();
-        index.sort = Mth.clamp(gunIndexPOJO.getSort(), 0, 65536);
+        index.sort = TaczMath.clamp(gunIndexPOJO.getSort(), 0, 65536);
     }
 
     private static void checkData(GunIndexPOJO gunIndexPOJO, CommonGunIndex index) {

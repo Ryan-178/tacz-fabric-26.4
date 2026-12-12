@@ -1,5 +1,7 @@
 package com.tacz.guns.api.item.nbt;
 
+import com.tacz.guns.fabric.port.StackData;
+
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAttachment;
@@ -39,19 +41,19 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default boolean useDummyAmmo(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        return nbt.contains(GUN_DUMMY_AMMO, Tag.TAG_INT);
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        return nbt.contains(GUN_DUMMY_AMMO);
     }
 
     @Override
     default int getDummyAmmoAmount(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         return Math.max(0, nbt.getIntOr(GUN_DUMMY_AMMO, 0));
     }
 
     @Override
     default void setDummyAmmoAmount(ItemStack gun, int amount) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         nbt.putInt(GUN_DUMMY_AMMO, Math.max(amount, 0));
     }
 
@@ -64,33 +66,33 @@ public interface GunItemDataAccessor extends IGun {
         if (hasMaxDummyAmmo(gun)) {
             maxDummyAmmo = getMaxDummyAmmoAmount(gun);
         }
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         long updatedAmount = Math.min((long) getDummyAmmoAmount(gun) + amount, maxDummyAmmo);
         nbt.putInt(GUN_DUMMY_AMMO, (int) Math.max(updatedAmount, 0));
     }
 
     @Override
     default boolean hasMaxDummyAmmo(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        return nbt.contains(GUN_MAX_DUMMY_AMMO, Tag.TAG_INT);
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        return nbt.contains(GUN_MAX_DUMMY_AMMO);
     }
 
     @Override
     default int getMaxDummyAmmoAmount(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         return Math.max(0, nbt.getIntOr(GUN_MAX_DUMMY_AMMO, 0));
     }
 
     @Override
     default void setMaxDummyAmmoAmount(ItemStack gun, int amount) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         nbt.putInt(GUN_MAX_DUMMY_AMMO, Math.max(amount, 0));
     }
 
     @Override
     default boolean hasAttachmentLock(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        if (nbt.contains(GUN_ATTACHMENT_LOCK, Tag.TAG_BYTE)) {
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        if (nbt.contains(GUN_ATTACHMENT_LOCK)) {
             return nbt.getBooleanOr(GUN_ATTACHMENT_LOCK, false);
         }
         return false;
@@ -98,15 +100,15 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default void setAttachmentLock(ItemStack gun, boolean lock) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         nbt.putBoolean(GUN_ATTACHMENT_LOCK, lock);
     }
 
     @Override
     @Nonnull
     default Identifier getGunId(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        if (nbt.contains(GUN_ID_TAG, Tag.TAG_STRING)) {
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        if (nbt.contains(GUN_ID_TAG)) {
             Identifier gunId = Identifier.tryParse(nbt.getStringOr(GUN_ID_TAG, ""));
             return Objects.requireNonNullElse(gunId, DefaultAssets.EMPTY_GUN_ID);
         }
@@ -115,7 +117,7 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default void setGunId(ItemStack gun, @Nullable Identifier gunId) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         if (gunId != null) {
             nbt.putString(GUN_ID_TAG, gunId.toString());
         }
@@ -124,8 +126,8 @@ public interface GunItemDataAccessor extends IGun {
     @Override
     @NotNull
     default Identifier getGunDisplayId(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        if (nbt.contains(GUN_DISPLAY_ID_TAG, Tag.TAG_STRING)) {
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        if (nbt.contains(GUN_DISPLAY_ID_TAG)) {
             Identifier gunDisplayId = Identifier.tryParse(nbt.getStringOr(GUN_DISPLAY_ID_TAG, ""));
             return Objects.requireNonNullElse(gunDisplayId, DefaultAssets.DEFAULT_GUN_DISPLAY_ID);
         }
@@ -134,7 +136,7 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default void setGunDisplayId(ItemStack gun, Identifier displayId) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         if (displayId != null) {
             nbt.putString(GUN_DISPLAY_ID_TAG, displayId.toString());
         }
@@ -142,8 +144,8 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default int getLevel(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        if (nbt.contains(GUN_EXP_TAG, Tag.TAG_INT)) {
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        if (nbt.contains(GUN_EXP_TAG)) {
             return getLevel(nbt.getIntOr(GUN_EXP_TAG, 0));
         }
         return 0;
@@ -151,8 +153,8 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default int getExp(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        if (nbt.contains(GUN_EXP_TAG, Tag.TAG_INT)) {
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        if (nbt.contains(GUN_EXP_TAG)) {
             return nbt.getIntOr(GUN_EXP_TAG, 0);
         }
         return 0;
@@ -182,8 +184,8 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default FireMode getFireMode(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        if (nbt.contains(GUN_FIRE_MODE_TAG, Tag.TAG_STRING)) {
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        if (nbt.contains(GUN_FIRE_MODE_TAG)) {
             return FireMode.fromName(nbt.getStringOr(GUN_FIRE_MODE_TAG, ""));
         }
         return FireMode.UNKNOWN;
@@ -191,7 +193,7 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default void setFireMode(ItemStack gun, @Nullable FireMode fireMode) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         if (fireMode != null) {
             nbt.putString(GUN_FIRE_MODE_TAG, fireMode.name());
             return;
@@ -201,8 +203,8 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default int getCurrentAmmoCount(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        if (nbt.contains(GUN_CURRENT_AMMO_COUNT_TAG, Tag.TAG_INT)) {
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        if (nbt.contains(GUN_CURRENT_AMMO_COUNT_TAG)) {
             return nbt.getIntOr(GUN_CURRENT_AMMO_COUNT_TAG, 0);
         }
         return 0;
@@ -210,7 +212,7 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default void setCurrentAmmoCount(ItemStack gun, int ammoCount) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         nbt.putInt(GUN_CURRENT_AMMO_COUNT_TAG, Math.max(ammoCount, 0));
     }
 
@@ -228,11 +230,11 @@ public interface GunItemDataAccessor extends IGun {
         if (!allowAttachmentType(gun, type)) {
             return null;
         }
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         String key = GUN_ATTACHMENT_BASE + type.name();
-        if (nbt.contains(key, Tag.TAG_COMPOUND)) {
+        if (nbt.contains(key)) {
             CompoundTag allItemStackTag = nbt.getCompoundOrEmpty(key);
-            if (allItemStackTag.contains("tag", Tag.TAG_COMPOUND)) {
+            if (allItemStackTag.contains("tag")) {
                 return allItemStackTag.getCompoundOrEmpty("tag");
             }
         }
@@ -265,9 +267,9 @@ public interface GunItemDataAccessor extends IGun {
         if (!allowAttachmentType(gun, type)) {
             return ItemStack.EMPTY;
         }
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         String key = GUN_ATTACHMENT_BASE + type.name();
-        if (nbt.contains(key, Tag.TAG_COMPOUND)) {
+        if (nbt.contains(key)) {
             return ItemStack.of(nbt.getCompoundOrEmpty(key));
         }
         return ItemStack.EMPTY;
@@ -313,7 +315,7 @@ public interface GunItemDataAccessor extends IGun {
             return;
         }
         AttachmentType attachmentType = iAttachment.getType(attachment);
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         String key = GUN_ATTACHMENT_BASE + attachmentType.name();
         CompoundTag attachmentTag = new CompoundTag();
         attachment.save(attachmentTag);
@@ -325,7 +327,7 @@ public interface GunItemDataAccessor extends IGun {
         if (!allowAttachmentType(gun, type)) {
             return;
         }
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         String key = GUN_ATTACHMENT_BASE + type.name();
         CompoundTag attachmentTag = new CompoundTag();
         ItemStack.EMPTY.save(attachmentTag);
@@ -359,8 +361,8 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default boolean hasBulletInBarrel(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        if (nbt.contains(GUN_HAS_BULLET_IN_BARREL, Tag.TAG_BYTE)) {
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        if (nbt.contains(GUN_HAS_BULLET_IN_BARREL)) {
             return nbt.getBooleanOr(GUN_HAS_BULLET_IN_BARREL, false);
         }
         return false;
@@ -368,19 +370,19 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default void setBulletInBarrel(ItemStack gun, boolean bulletInBarrel) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         nbt.putBoolean(GUN_HAS_BULLET_IN_BARREL, bulletInBarrel);
     }
 
     @Override
     default boolean hasCustomLaserColor(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
-        return nbt.contains(LASER_COLOR_TAG, Tag.TAG_INT);
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
+        return nbt.contains(LASER_COLOR_TAG);
     }
 
     @Override
     default int getLaserColor(ItemStack gun) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         if (!hasCustomLaserColor(gun)) {
             return 0xFF0000;
         }
@@ -389,7 +391,7 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default void setLaserColor(ItemStack gun, int color) {
-        CompoundTag nbt = gun.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(gun);
         nbt.putInt(LASER_COLOR_TAG, color);
     }
 
@@ -398,28 +400,28 @@ public interface GunItemDataAccessor extends IGun {
      */
     @Override
     default boolean hasHeatData(ItemStack gun) {
-        return gun.getOrCreateTag().contains(GUN_OVERHEAT_TAG, Tag.TAG_FLOAT);
+        return StackData.getOrCreateTag(gun).contains(GUN_OVERHEAT_TAG);
     }
 
     @Override
     default boolean isOverheatLocked(ItemStack gun) {
-        return gun.getOrCreateTag().getBooleanOr(GUN_OVERHEAT_LOCK_TAG, false);
+        return StackData.getOrCreateTag(gun).getBooleanOr(GUN_OVERHEAT_LOCK_TAG, false);
     }
 
     @Override
     default void setOverheatLocked(ItemStack gun, boolean locked) {
-        gun.getOrCreateTag().putBoolean(GUN_OVERHEAT_LOCK_TAG, locked);
+        StackData.getOrCreateTag(gun).putBoolean(GUN_OVERHEAT_LOCK_TAG, locked);
     }
 
     @Override
     default float getHeatAmount(ItemStack gun) {
-        if(hasHeatData(gun)) return gun.getOrCreateTag().getFloatOr(GUN_OVERHEAT_TAG, 0.0F);
+        if(hasHeatData(gun)) return StackData.getOrCreateTag(gun).getFloatOr(GUN_OVERHEAT_TAG, 0.0F);
         return 0f;
     }
 
     @Override
     default void setHeatAmount(ItemStack gun, float amount) {
-        gun.getOrCreateTag().putFloat(GUN_OVERHEAT_TAG, amount >= 0 ? amount : 0f);
+        StackData.getOrCreateTag(gun).putFloat(GUN_OVERHEAT_TAG, amount >= 0 ? amount : 0f);
     }
 
     @Override

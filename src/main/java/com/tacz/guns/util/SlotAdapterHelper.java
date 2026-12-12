@@ -1,5 +1,7 @@
 package com.tacz.guns.util;
 
+import com.tacz.guns.fabric.port.StackData;
+
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
@@ -25,7 +27,7 @@ public final class SlotAdapterHelper {
         if (holder.isEmpty() || type == null || adapterId == null) {
             return;
         }
-        CompoundTag root = holder.getOrCreateTag();
+        CompoundTag root = StackData.getOrCreateTag(holder);
         CompoundTag adapters = root.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);
         adapters.putString(slotKey(type), adapterId.toString());
         root.put(SLOT_ADAPTERS_TAG, adapters);
@@ -36,13 +38,13 @@ public final class SlotAdapterHelper {
         if (holder.isEmpty() || type == null) {
             return null;
         }
-        CompoundTag root = holder.getTag();
-        if (root == null || !root.contains(SLOT_ADAPTERS_TAG, Tag.TAG_COMPOUND)) {
+        CompoundTag root = StackData.getTag(holder);
+        if (root == null || !root.contains(SLOT_ADAPTERS_TAG)) {
             return null;
         }
         CompoundTag adapters = root.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);
         String key = slotKey(type);
-        if (!adapters.contains(key, Tag.TAG_STRING)) {
+        if (!adapters.contains(key)) {
             return null;
         }
         return Identifier.tryParse(adapters.getStringOr(key, ""));
@@ -52,8 +54,8 @@ public final class SlotAdapterHelper {
         if (holder.isEmpty() || type == null) {
             return;
         }
-        CompoundTag root = holder.getTag();
-        if (root == null || !root.contains(SLOT_ADAPTERS_TAG, Tag.TAG_COMPOUND)) {
+        CompoundTag root = StackData.getTag(holder);
+        if (root == null || !root.contains(SLOT_ADAPTERS_TAG)) {
             return;
         }
         CompoundTag adapters = root.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);

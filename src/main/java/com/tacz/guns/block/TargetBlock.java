@@ -1,5 +1,7 @@
 package com.tacz.guns.block;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.mojang.authlib.GameProfile;
 import com.tacz.guns.advancement.TargetHitTrigger;
 import com.tacz.guns.block.entity.TargetBlockEntity;
@@ -75,7 +77,7 @@ public class TargetBlock extends BaseEntityBlock {
             distance = Math.max(y, z);
         }
         // 离开中心 0.25 单位就是最低分？
-        double percent = Mth.clamp((0.25 - distance) / 0.25, 0, 1);
+        double percent = TaczMath.clamp((0.25 - distance) / 0.25, 0, 1);
         return Math.max(1, Mth.ceil(15 * percent));
     }
 
@@ -131,7 +133,7 @@ public class TargetBlock extends BaseEntityBlock {
                 if (projectile instanceof EntityKineticBullet bullet) {
                     String formattedDamage = String.format("%.1f", bullet.getDamage(hit.getLocation()));
                     String formattedDistance = String.format("%.2f", hit.getLocation().distanceTo(player.position()));
-                    player.displayClientMessage(Component.translatable("message.tacz.target_minecart.hit", formattedDamage, formattedDistance), true);
+                    player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", formattedDamage, formattedDistance), true);
                     if (player instanceof ServerPlayer sp) {
                         TargetHitTrigger.INSTANCE.trigger(sp, hit.getLocation().distanceTo(player.position()));
                     }

@@ -63,3 +63,7 @@ java {
         languageVersion = JavaLanguageVersion.of(25)
     }
 }
+
+tasks.register('printCompileCp') {
+    doLast { new File('build/compile-cp.txt').text = configurations.compileClasspath.asPath }
+}

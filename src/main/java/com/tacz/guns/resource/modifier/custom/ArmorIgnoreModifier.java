@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.modifier.custom;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.gson.annotations.SerializedName;
 import com.tacz.guns.api.GunProperties;
 import com.tacz.guns.api.item.IGun;
@@ -84,8 +86,8 @@ public class ArmorIgnoreModifier implements IAttachmentModifier<Modifier, Float>
         float modifiedValue = cacheProperty.<Float>getCache(ArmorIgnoreModifier.ID);
         float modifier = modifiedValue - finalBase;
 
-        double percent = Mth.clamp(finalBase, 0, 1);
-        double modifierPercent = Mth.clamp(modifier, 0, 1);
+        double percent = TaczMath.clamp(finalBase, 0, 1);
+        double modifierPercent = TaczMath.clamp(modifier, 0, 1);
 
         String titleKey = "gui.tacz.gun_refit.property_diagrams.armor_ignore";
         String positivelyString = String.format("%.1f%% §a(+%.1f%%)", modifiedValue * 100, modifier * 100);

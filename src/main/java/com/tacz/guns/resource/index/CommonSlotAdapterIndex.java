@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.index;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.common.base.Preconditions;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.resource.CommonAssetsManager;
@@ -33,7 +35,7 @@ public class CommonSlotAdapterIndex {
         Preconditions.checkArgument(pojo != null, "index object file is empty");
         Preconditions.checkArgument(pojo.getDisplay() != null, "slot adapter display must be nonnull.");
         Preconditions.checkArgument(pojo.getSlot() != null && pojo.getSlot() != AttachmentType.NONE, "slot adapter slot must be a valid attachment type.");
-        index.sort = Mth.clamp(pojo.getSort(), 0, 65536);
+        index.sort = TaczMath.clamp(pojo.getSort(), 0, 65536);
         index.slot = pojo.getSlot();
         index.allowedAttachments = List.copyOf(pojo.getAllowedAttachments());
     }

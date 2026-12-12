@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.modifier.custom;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.gson.annotations.SerializedName;
 import com.tacz.guns.api.GunProperties;
 import com.tacz.guns.api.item.IGun;
@@ -84,8 +86,8 @@ public class HeadShotModifier implements IAttachmentModifier<Modifier, Float> {
         float modifiedValue = cacheProperty.<Float>getCache(HeadShotModifier.ID);
         float modifier = modifiedValue - finalBase;
 
-        double percent = Mth.clamp(finalBase / 5.0, 0, 1);
-        double modifierPercent = Mth.clamp(modifier / 5.0, 0, 1);
+        double percent = TaczMath.clamp(finalBase / 5.0, 0, 1);
+        double modifierPercent = TaczMath.clamp(modifier / 5.0, 0, 1);
 
         String titleKey = "gui.tacz.gun_refit.property_diagrams.head_shot";
         String positivelyString = String.format("x%.2f §a(+%.2f)", modifiedValue, modifier);

@@ -336,3 +336,38 @@ export GRADLE_USER_HOME=/path/to/gradle-home
 这些不是「缺 import」级别的活了：`EntityKineticBullet` 的 68 条里大半是 `Entity` 基类在 26.4 的构造签名、`getBoundingBox` 扩展（`HitboxHelper`）、以及 `Level#playSound` 的参数变化，需要按类逐段重写，属于下一轮的主战场。
 
 > 主干 `master` 仍是绿灯可交付版本；本轮全部改动都在 `wip/server-gameplay` 分支，随时 `git checkout wip/server-gameplay` 继续。
+
+## 4.14 M4 第三轮：引入 javac 直编，暴露真实错误规模
+
+上一轮报告的「约 200 条」是 Gradle 里 `javac` 100 条上限造成的**假象**。这轮改用「导出 classpath + 直接调 javac」的方式，`-Xmaxerrs 100000` 真正生效，一次拿到全部错误：
+
+```bash
+gradle printCompileCp -q          # 生成 build/compile-cp.txt
+javac -Xmaxerrs 100000 -nowarn -proc:none -d /tmp/jout -cp "$(cat build/compile-cp.txt)" @/tmp/srcs.txt
+```
+
+**真实起点是 575 条**（不是 200），而且之前所有「已清零」的判断都受截断影响。这条命令已经写进工作流，后续每轮都用它度量，不再靠 Gradle 的截断输出。
+
+**本轮消掉的量（575 → 384）**
+
+| 批量修复 | 处数 | 说明 |
+| --- | --- | --- |
+| `CompoundTag.contains(key, Tag.TAG_X)` → `contains(key)` | 19 | 26.4 的 `contains` 不再吃 tag 类型 |
+| `saveAdditional(CompoundTag)` / `load(CompoundTag)` → `ValueOutput` / `ValueInput` | 6 文件 | 26.4 换成新的数据读写接口 |
+| `getUpdateTag()` → `getUpdateTag(HolderGetter.Provider)` | 同上 | |
+| `Mth.clamp` → 自建 `TaczMath.clamp` | 30 | **26.4 删掉了整个 `Mth.clamp` 家族**，只剩 `clampedLerp` |
+| `stack.getOrCreateTag()/getTag()` → `StackData.getOrCreateTag/getTag(stack)` | 64 | 26.4 `ItemStack` 不再有通用 NBT |
+| log4j `Marker` / `MarkerManager` 全部摘除 | 7 文件 | slf4j 没有 Marker 重载 |
+| `displayClientMessage` → `sendOverlayMessage` | 5 | |
+| `FMLPaths.CONFIGDIR` → `FabricLoader.getConfigDir()` | 2 | |
+| `ForgeRegistries` 静态 import 清理 | 4 | |
+| 新增占位包 `inventory/tooltip`(5)、`client/renderer/item`(5)、`sound`、`debug`、`advancement` | 13 类 | 让「包不存在」降级为「方法待补」 |
+
+**剩下的 384 条的结构（已经很整齐了）**
+
+- **60 条 `@Override` 失效**：26.4 把方块/物品的钩子签名整体换过——`BlockEntity#saveAdditional/loadAdditional`、`Item#appendHoverText(ItemStack, TooltipContext, TooltipDisplay, Consumer<Component>, TooltipFlag)`、`Item#use(Level, Player, InteractionHand)`、`BlockBehaviour#getCloneItemStack`、`Block#updateShape` 等，需要按类逐个改签名。
+- **209 条 `cannot find symbol`**：集中在 `EntityKineticBullet`(25)、`TargetMinecart`(19)、`init/ModCreativeTabs`(17)、各 `BlockEntity`(12 左右各一)，是 1.20.1 的实体/方块实体 API 与 26.4 的差异（`invulnerableTime` 私有、`spawnAtLocation` 变体、`getPistonPushReaction` 等）。
+- **16 条 `CreativeModeTab.builder`**：26.4 要用 Fabric 的 `FabricItemGroup.builder()`。
+- 其余零散：`Identifier` 构造、`removeModifier(UUID)`、`ForgeCapabilities`、`NetworkHooks`、`ItemHandlerHelper`。
+
+**结论**：机械性的「改名/换 API」这一层已经基本清完，剩下的是**按类重写方法签名**，只能一类一类过。下一轮从 `EntityKineticBullet` 和 `ModCreativeTabs` 开始。

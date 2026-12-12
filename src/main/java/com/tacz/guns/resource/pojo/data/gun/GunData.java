@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.pojo.data.gun;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.gson.annotations.SerializedName;
@@ -333,7 +335,7 @@ public class GunData {
         int rpm = this.getRoundsPerMinute(fireMode);
         AttachmentCacheProperty cacheProperty = IGunOperator.fromLivingEntity(shooter).getCacheProperty();
         if (cacheProperty != null) {
-            rpm = Mth.clamp(cacheProperty.<Integer>getCache(RpmModifier.ID), 1, 1200);
+            rpm = TaczMath.clamp(cacheProperty.<Integer>getCache(RpmModifier.ID), 1, 1200);
         }
         IGun iGun = IGun.getIGunOrNull(gunStack);
         if(hasHeatData())

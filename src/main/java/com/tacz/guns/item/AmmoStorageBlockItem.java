@@ -57,14 +57,14 @@ public class AmmoStorageBlockItem extends BlockItem {
     @Override
     public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
         CompoundTag blockEntityTag = BlockItem.getBlockEntityData(stack);
-        if (blockEntityTag == null || !blockEntityTag.contains(ENTRIES_TAG, Tag.TAG_LIST)) {
+        if (blockEntityTag == null || !blockEntityTag.contains(ENTRIES_TAG)) {
             return Optional.empty();
         }
         ListTag entries = blockEntityTag.getList(ENTRIES_TAG, Tag.TAG_COMPOUND);
         List<AmmoStorageTooltip.Entry> mergedEntries = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             CompoundTag entryTag = entries.getCompoundOrEmpty(i);
-            if (!entryTag.contains(STACK_TAG, Tag.TAG_COMPOUND)) {
+            if (!entryTag.contains(STACK_TAG)) {
                 continue;
             }
             ItemStack entryStack = ItemStack.of(entryTag.getCompoundOrEmpty(STACK_TAG));

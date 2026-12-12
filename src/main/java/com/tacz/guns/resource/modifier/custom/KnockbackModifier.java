@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.modifier.custom;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.gson.annotations.SerializedName;
 import com.tacz.guns.api.GunProperties;
 import com.tacz.guns.api.item.IGun;
@@ -76,8 +78,8 @@ public class KnockbackModifier implements IAttachmentModifier<Modifier, Float> {
         float modifiedValue = cacheProperty.<Float>getCache(KnockbackModifier.ID);
         float modifier = modifiedValue - finalBase;
 
-        double percent = Mth.clamp(finalBase, 0, 1);
-        double modifierPercent = Mth.clamp(modifier, 0, 1);
+        double percent = TaczMath.clamp(finalBase, 0, 1);
+        double modifierPercent = TaczMath.clamp(modifier, 0, 1);
 
         String titleKey = "gui.tacz.gun_refit.property_diagrams.knockback";
         String positivelyString = String.format("%.2f §a(+%.2f)", modifiedValue, modifier);

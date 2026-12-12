@@ -1,5 +1,7 @@
 package com.tacz.guns.entity;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.common.collect.Lists;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.DefaultAssets;
@@ -175,15 +177,15 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         float armorIgnore = modifyProperty(GunProperties.ARMOR_IGNORE, Float.class, cacheProperty.getCache(GunProperties.ARMOR_IGNORE));
         float headshot = modifyProperty(GunProperties.HEADSHOT_MULTIPLIER, Float.class, cacheProperty.getCache(GunProperties.HEADSHOT_MULTIPLIER));
         float knockback = modifyProperty(GunProperties.KNOCKBACK, Float.class, cacheProperty.getCache(GunProperties.KNOCKBACK));
-        this.armorIgnore = Mth.clamp(armorIgnore, 0f, 1f);
+        this.armorIgnore = TaczMath.clamp(armorIgnore, 0f, 1f);
         this.headShot = Math.max(headshot, 0f);
         this.knockback = Math.max(knockback, 0f);
         this.ammoId = Objects.requireNonNullElse(ammoId, DefaultAssets.EMPTY_AMMO_ID);
         float lifeSecond = modifyProperty(BULLET_LIFE, Float.class, bulletData.getLifeSecond());
-        this.life = Mth.clamp((int) (lifeSecond * 20), 1, Integer.MAX_VALUE);
+        this.life = TaczMath.clamp((int) (lifeSecond * 20), 1, Integer.MAX_VALUE);
         // speed 字段是无效的，实际生效的速度是 shootOnce 里传给 doBulletSpread 的速度
-        this.gravity = Mth.clamp(modifyProperty(BULLET_GRAVITY, Float.class, bulletData.getGravity()), 0f, Float.MAX_VALUE);
-        this.friction = Mth.clamp(modifyProperty(BULLET_FRICTION, Float.class, bulletData.getFriction()), 0f, Float.MAX_VALUE);
+        this.gravity = TaczMath.clamp(modifyProperty(BULLET_GRAVITY, Float.class, bulletData.getGravity()), 0f, Float.MAX_VALUE);
+        this.friction = TaczMath.clamp(modifyProperty(BULLET_FRICTION, Float.class, bulletData.getFriction()), 0f, Float.MAX_VALUE);
         // 点燃
         Ignite ignite = cacheProperty.getCache(IgniteModifier.ID);
         this.igniteEntity = modifyProperty(IGNITE_ENTITY, Boolean.class, bulletData.getIgnite().isIgniteEntity() || ignite.isIgniteEntity());
@@ -192,14 +194,14 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         this.damageAmount = cacheProperty.getCache(DamageModifier.ID);
         this.distanceAmount = modifyProperty(GunProperties.EFFECTIVE_RANGE, Float.class, cacheProperty.getCache(GunProperties.EFFECTIVE_RANGE));
         int pierce = modifyProperty(GunProperties.PIERCE, Integer.class, cacheProperty.getCache(GunProperties.PIERCE));
-        this.pierce = Mth.clamp(pierce, 1, Integer.MAX_VALUE);
+        this.pierce = TaczMath.clamp(pierce, 1, Integer.MAX_VALUE);
         ExplosionData explosionData = Objects.requireNonNullElse(cacheProperty.getCache(ExplosionModifier.ID), DEFAULT_EXPLOSION_DATA);
         this.explosion = modifyProperty(EXPLODE_ENABLED, Boolean.class, explosionData.isExplode());
         if (this.explosion) {
             var explosionDamage = modifyProperty(EXPLOSION_DAMAGE, Float.class, explosionData.getDamage());
             var explosionRadius = modifyProperty(EXPLOSION_RADIUS, Float.class, explosionData.getRadius());
-            this.explosionDamage = (float) Mth.clamp(explosionDamage * SyncConfig.DAMAGE_BASE_MULTIPLIER.get(), 0, Float.MAX_VALUE);
-            this.explosionRadius = Mth.clamp(explosionRadius, 0, Float.MAX_VALUE);
+            this.explosionDamage = (float) TaczMath.clamp(explosionDamage * SyncConfig.DAMAGE_BASE_MULTIPLIER.get(), 0, Float.MAX_VALUE);
+            this.explosionRadius = TaczMath.clamp(explosionRadius, 0, Float.MAX_VALUE);
             this.explosionKnockback = modifyProperty(EXPLOSION_KNOCKBACK, Boolean.class, explosionData.isKnockback());
             // 防止越界，提前判定
             int delayTickCount = (int) (modifyProperty(EXPLOSION_DELAY, Float.class, explosionData.getDelay()) * 20);
@@ -592,7 +594,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         var source1 = sources.getLeft();
         var source2 = sources.getRight();
         // 穿甲伤害和普通伤害的比例计算
-        float armorDamagePercent = Mth.clamp(this.armorIgnore, 0.0F, 1.0F);
+        float armorDamagePercent = TaczMath.clamp(this.armorIgnore, 0.0F, 1.0F);
         float normalDamagePercent = 1 - armorDamagePercent;
         // 取消无敌时间
         parts.core().invulnerableTime = 0;
@@ -705,7 +707,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
 
     public Optional<float[]> getTracerColorOverride() {
         var pd = getPersistentData();
-        if (!pd.contains(TRACER_COLOR_OVERRIDER_KEY, Tag.TAG_INT_ARRAY)) {
+        if (!pd.contains(TRACER_COLOR_OVERRIDER_KEY)) {
             return Optional.empty();
         } else {
             var ints = pd.getIntArray(TRACER_COLOR_OVERRIDER_KEY);
@@ -742,7 +744,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
 
     public float getTracerSizeOverride() {
         var pd = getPersistentData();
-        return pd.contains(TRACER_SIZE_OVERRIDER_KEY, Tag.TAG_ANY_NUMERIC) ? pd.getFloatOr(TRACER_SIZE_OVERRIDER_KEY, 0.0F) : 1;
+        return pd.contains(TRACER_SIZE_OVERRIDER_KEY) ? pd.getFloatOr(TRACER_SIZE_OVERRIDER_KEY, 0.0F) : 1;
     }
 
     @Override

@@ -69,18 +69,18 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     }
 
     @Override
-    public void load(CompoundTag tag) {
+    public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.load(tag);
-        if (tag.contains(OWNER_TAG, Tag.TAG_COMPOUND)) {
+        if (tag.contains(OWNER_TAG)) {
             this.owner = NbtUtils.readGameProfile(tag.getCompoundOrEmpty(OWNER_TAG));
         }
-        if (tag.contains(CUSTOM_NAME_TAG, Tag.TAG_STRING)) {
+        if (tag.contains(CUSTOM_NAME_TAG)) {
             this.name = Component.Serializer.fromJson(tag.getStringOr(CUSTOM_NAME_TAG, ""));
         }
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
         if (owner != null) {
             tag.put(OWNER_TAG, NbtUtils.writeGameProfile(new CompoundTag(), owner));
@@ -111,7 +111,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
         return saveWithoutMetadata();
     }
 

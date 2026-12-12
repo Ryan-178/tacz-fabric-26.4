@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.modifier.custom;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.gson.annotations.SerializedName;
@@ -173,13 +175,13 @@ public class InaccuracyModifier implements IAttachmentModifier<Map<InaccuracyTyp
         aimInaccuracy = 1f - aimInaccuracy;
         float modifiedValue = 1 - cacheProperty.<Map<InaccuracyType, Float>>getCache(InaccuracyModifier.ID).get(InaccuracyType.AIM);
 
-        aimInaccuracy = Mth.clamp(aimInaccuracy, 0f, 1f);
-        modifiedValue = Mth.clamp(modifiedValue, 0f, 1f);
+        aimInaccuracy = TaczMath.clamp(aimInaccuracy, 0f, 1f);
+        modifiedValue = TaczMath.clamp(modifiedValue, 0f, 1f);
 
         float inaccuracyModifier = modifiedValue - aimInaccuracy;
 
-        double aimInaccuracyPercent = Mth.clamp(aimInaccuracy, 0f, 1f);
-        double inaccuracyModifierPercent = Mth.clamp(inaccuracyModifier, 0f, 1f);
+        double aimInaccuracyPercent = TaczMath.clamp(aimInaccuracy, 0f, 1f);
+        double inaccuracyModifierPercent = TaczMath.clamp(inaccuracyModifier, 0f, 1f);
 
         String titleKey = "gui.tacz.gun_refit.property_diagrams.aim_inaccuracy";
         String positivelyString = String.format("%.1f%% §a(+%.1f%%)", modifiedValue * 100, inaccuracyModifier * 100);

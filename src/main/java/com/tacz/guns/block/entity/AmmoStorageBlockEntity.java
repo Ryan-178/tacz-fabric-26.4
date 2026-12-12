@@ -87,13 +87,13 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     @Override
-    public void load(CompoundTag tag) {
+    public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.load(tag);
         inventory.load(tag.getList("Entries", Tag.TAG_COMPOUND));
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
         tag.put("Entries", inventory.save());
     }

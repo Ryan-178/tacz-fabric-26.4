@@ -232,9 +232,9 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
     }
 
     @Override
-    public void load(CompoundTag tag) {
+    public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.load(tag);
-        color = tag.contains(COLOR_TAG, Tag.TAG_INT) ? tag.getIntOr(COLOR_TAG, 0) & 0xFFFFFF : -1;
+        color = tag.contains(COLOR_TAG) ? tag.getIntOr(COLOR_TAG, 0) & 0xFFFFFF : -1;
         inheritedColor = color >= 0 && tag.getBooleanOr(INHERITED_COLOR_TAG, false);
         ItemStack[] previousItems = items.clone();
         byte[] previousRotations = rotations.clone();
@@ -242,17 +242,17 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
             items[i] = ItemStack.EMPTY;
             rotations[i] = 0;
         }
-        if (tag.contains(ITEMS_TAG, Tag.TAG_LIST)) {
+        if (tag.contains(ITEMS_TAG)) {
             ListTag list = tag.getList(ITEMS_TAG, Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompoundOrEmpty(i);
                 int slot = entry.getByteOr(SLOT_TAG, 0) & 255;
-                if (isValidSlot(slot) && entry.contains(ITEM_TAG, Tag.TAG_COMPOUND)) {
+                if (isValidSlot(slot) && entry.contains(ITEM_TAG)) {
                     items[slot] = ItemStack.of(entry.getCompoundOrEmpty(ITEM_TAG));
                 }
             }
         }
-        if (tag.contains(ROTATIONS_TAG, Tag.TAG_BYTE_ARRAY)) {
+        if (tag.contains(ROTATIONS_TAG)) {
             byte[] saved = tag.getByteArray(ROTATIONS_TAG);
             System.arraycopy(saved, 0, rotations, 0, Math.min(saved.length, rotations.length));
         }
@@ -281,7 +281,7 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
         tag.putString(SLOT_SHAPE_TAG, getBlockState().getValue(GunPegboardBlock.SHAPE).getSerializedName());
         if (color >= 0) tag.putInt(COLOR_TAG, color);
@@ -300,7 +300,7 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
         CompoundTag tag = super.getUpdateTag();
         saveAdditional(tag);
         // 网络更新不能按结构镜像解释，客户端可能尚未收到对应的方块状态。

@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.index;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.common.base.Preconditions;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.resource.CommonAssetsManager;
@@ -29,7 +31,7 @@ public class CommonAttachmentIndex {
         Preconditions.checkArgument(attachmentIndexPOJO != null, "index object file is empty");
         Preconditions.checkArgument(attachmentIndexPOJO.getType() != null, "attachment type must be nonnull.");
         index.type = attachmentIndexPOJO.getType();
-        index.sort = Mth.clamp(attachmentIndexPOJO.getSort(), 0, 65536);
+        index.sort = TaczMath.clamp(attachmentIndexPOJO.getSort(), 0, 65536);
     }
 
     private static void checkData(AttachmentIndexPOJO attachmentIndexPOJO, CommonAttachmentIndex index) {

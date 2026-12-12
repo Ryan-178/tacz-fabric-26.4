@@ -1,5 +1,7 @@
 package com.tacz.guns.util;
 
+import com.tacz.guns.fabric.port.StackData;
+
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.TimelessAPI;
 import net.minecraft.nbt.CompoundTag;
@@ -40,11 +42,11 @@ public final class VirtualOemAttachment {
     }
 
     public static void mark(ItemStack attachmentStack) {
-        attachmentStack.getOrCreateTag().putBoolean(VIRTUAL_OEM_TAG, true);
+        StackData.getOrCreateTag(attachmentStack).putBoolean(VIRTUAL_OEM_TAG, true);
     }
 
     public static boolean isMarked(ItemStack attachmentStack) {
-        CompoundTag tag = attachmentStack.getTag();
-        return tag != null && tag.contains(VIRTUAL_OEM_TAG, Tag.TAG_BYTE) && tag.getBooleanOr(VIRTUAL_OEM_TAG, false);
+        CompoundTag tag = StackData.getTag(attachmentStack);
+        return tag != null && tag.contains(VIRTUAL_OEM_TAG) && tag.getBooleanOr(VIRTUAL_OEM_TAG, false);
     }
 }

@@ -1,5 +1,7 @@
 package com.tacz.guns.api.item.nbt;
 
+import com.tacz.guns.fabric.port.StackData;
+
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.item.IBlock;
 import net.minecraft.nbt.CompoundTag;
@@ -17,8 +19,8 @@ public interface BlockItemDataAccessor extends IBlock {
     @Override
     @Nonnull
     default Identifier getBlockId(ItemStack block) {
-        CompoundTag nbt = block.getOrCreateTag();
-        if (nbt.contains(BLOCK_ID, Tag.TAG_STRING)) {
+        CompoundTag nbt = StackData.getOrCreateTag(block);
+        if (nbt.contains(BLOCK_ID)) {
             Identifier gunId = Identifier.tryParse(nbt.getStringOr(BLOCK_ID, ""));
             return Objects.requireNonNullElse(gunId, DefaultAssets.EMPTY_BLOCK_ID);
         }
@@ -27,7 +29,7 @@ public interface BlockItemDataAccessor extends IBlock {
 
     @Override
     default void setBlockId(ItemStack block, @Nullable Identifier blockId) {
-        CompoundTag nbt = block.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(block);
         if (blockId != null) {
             nbt.putString(BLOCK_ID, blockId.toString());
             return;

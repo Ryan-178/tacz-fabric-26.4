@@ -1,5 +1,7 @@
 package com.tacz.guns.resource.pojo.data.gun;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.util.Mth;
 
@@ -86,6 +88,6 @@ public class GunRecoilPushData {
     }
 
     private double clampStrength(double strength) {
-        return Mth.clamp(strength, 0.0D, MAX_RECOIL_PUSH_STRENGTH);
+        return TaczMath.clamp(strength, 0.0D, MAX_RECOIL_PUSH_STRENGTH);
     }
 }

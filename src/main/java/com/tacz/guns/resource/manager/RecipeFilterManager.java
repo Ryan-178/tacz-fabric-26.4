@@ -25,14 +25,14 @@ public class RecipeFilterManager extends SimplePreparableReloadListener<Map<Iden
     private final Map<Identifier, RecipeFilter> filters = Maps.newHashMap();
 
     private final Gson gson;
-    private final Marker marker;
+    private final String markerName;
 
     private final FileToIdConverter fileToIdConverter;
     protected Map<Identifier, String> networkCache;
 
     public RecipeFilterManager() {
         this.gson = CommonAssetsManager.GSON;
-        this.marker = MarkerManager.getMarker("RecipeFilter");
+        this.markerName = MarkerManager.getMarker("RecipeFilter");
         this.fileToIdConverter = FileToIdConverter.json("recipe_filters");
     }
 
@@ -63,7 +63,7 @@ public class RecipeFilterManager extends SimplePreparableReloadListener<Map<Iden
                         }
                     });
                 } catch (JsonParseException | IllegalArgumentException e) {
-                    GunMod.LOGGER.error(marker, "Failed to load data file {}", id, e);
+                    GunMod.LOGGER.error("Failed to load data file {}", id, e);
                 }
             }
 

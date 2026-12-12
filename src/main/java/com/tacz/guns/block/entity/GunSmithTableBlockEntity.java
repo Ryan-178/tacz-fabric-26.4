@@ -67,9 +67,9 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
     @Override
 
     @Override
-    public void load(CompoundTag tag) {
+    public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.load(tag);
-        if (tag.contains(ID_TAG, Tag.TAG_STRING)) {
+        if (tag.contains(ID_TAG)) {
             this.id = Identifier.tryParse(tag.getStringOr(ID_TAG, ""));
         } else {
             this.id = DefaultAssets.DEFAULT_BLOCK_ID;
@@ -77,7 +77,7 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
         if (id != null) {
             tag.putString(ID_TAG, id.toString());
@@ -85,7 +85,7 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
         return saveWithoutMetadata();
     }
 }

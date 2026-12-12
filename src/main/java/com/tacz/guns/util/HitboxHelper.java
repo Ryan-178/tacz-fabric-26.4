@@ -1,5 +1,7 @@
 package com.tacz.guns.util;
 
+import com.tacz.guns.util.TaczMath;
+
 import com.tacz.guns.api.entity.ITargetEntity;
 import com.tacz.guns.config.common.OtherConfig;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,7 +67,7 @@ public final class HitboxHelper {
     public static AABB getBoundingBox(Player entity, int ping) {
         if (PLAYER_HITBOXES.containsKey(entity)) {
             LinkedList<AABB> boxes = PLAYER_HITBOXES.get(entity);
-            int index = Mth.clamp(ping, 0, boxes.size() - 1);
+            int index = TaczMath.clamp(ping, 0, boxes.size() - 1);
             return boxes.get(index);
         }
         return entity.getBoundingBox();
@@ -74,7 +76,7 @@ public final class HitboxHelper {
     public static Vec3 getVelocity(Player entity, int ping) {
         if (PLAYER_VELOCITY.containsKey(entity)) {
             LinkedList<Vec3> velocities = PLAYER_VELOCITY.get(entity);
-            int index = Mth.clamp(ping, 0, velocities.size() - 1);
+            int index = TaczMath.clamp(ping, 0, velocities.size() - 1);
             return velocities.get(index);
         }
         return getPlayerVelocity(entity);

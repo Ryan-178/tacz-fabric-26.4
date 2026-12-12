@@ -87,7 +87,7 @@ public class AmmoBoxItem extends Item implements DyeableLeatherItem, AmmoBoxItem
 
     private static int getTagColor(ItemStack stack) {
         CompoundTag compoundtag = stack.getTagElement(DISPLAY_TAG);
-        return compoundtag != null && compoundtag.contains(COLOR_TAG, Tag.TAG_ANY_NUMERIC) ? compoundtag.getIntOr(COLOR_TAG, 0) : 0x727d6b;
+        return compoundtag != null && compoundtag.contains(COLOR_TAG) ? compoundtag.getIntOr(COLOR_TAG, 0) : 0x727d6b;
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.tacz.guns.util;
 
+import com.tacz.guns.fabric.port.StackData;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
@@ -16,7 +18,7 @@ public final class VariantHelper {
         if (attachment.isEmpty() || variantId == null) {
             return;
         }
-        attachment.getOrCreateTag().putString(VARIANT_TAG, variantId.toString());
+        StackData.getOrCreateTag(attachment).putString(VARIANT_TAG, variantId.toString());
     }
 
     @Nullable
@@ -24,8 +26,8 @@ public final class VariantHelper {
         if (attachment.isEmpty()) {
             return null;
         }
-        CompoundTag tag = attachment.getTag();
-        if (tag == null || !tag.contains(VARIANT_TAG, Tag.TAG_STRING)) {
+        CompoundTag tag = StackData.getTag(attachment);
+        if (tag == null || !tag.contains(VARIANT_TAG)) {
             return null;
         }
         return Identifier.tryParse(tag.getStringOr(VARIANT_TAG, ""));
@@ -39,7 +41,7 @@ public final class VariantHelper {
         if (attachment.isEmpty()) {
             return;
         }
-        CompoundTag tag = attachment.getTag();
+        CompoundTag tag = StackData.getTag(attachment);
         if (tag != null) {
             tag.remove(VARIANT_TAG);
         }

@@ -38,22 +38,22 @@ public class LazyJsonDataManager<T> extends SimplePreparableReloadListener<LazyJ
 
     private final Gson gson;
     private final Class<T> dataClass;
-    private final Marker marker;
+    private final String markerName;
     private final FileToIdConverter fileToIdConverter;
     private final Predicate<Identifier> eagerLoadPredicate;
 
-    public LazyJsonDataManager(Class<T> dataClass, Gson pGson, FileToIdConverter fileToIdConverter, String marker) {
-        this(dataClass, pGson, fileToIdConverter, marker, id -> true);
+    public LazyJsonDataManager(Class<T> dataClass, Gson pGson, FileToIdConverter fileToIdConverter, String markerName) {
+        this(dataClass, pGson, fileToIdConverter, markerName, id -> true);
     }
 
-    public LazyJsonDataManager(Class<T> dataClass, Gson pGson, String directory, String marker, Predicate<Identifier> eagerLoadPredicate) {
-        this(dataClass, pGson, FileToIdConverter.json(directory), marker, eagerLoadPredicate);
+    public LazyJsonDataManager(Class<T> dataClass, Gson pGson, String directory, String markerName, Predicate<Identifier> eagerLoadPredicate) {
+        this(dataClass, pGson, FileToIdConverter.json(directory), markerName, eagerLoadPredicate);
     }
 
-    public LazyJsonDataManager(Class<T> dataClass, Gson pGson, FileToIdConverter fileToIdConverter, String marker, Predicate<Identifier> eagerLoadPredicate) {
+    public LazyJsonDataManager(Class<T> dataClass, Gson pGson, FileToIdConverter fileToIdConverter, String markerName, Predicate<Identifier> eagerLoadPredicate) {
         this.gson = pGson;
         this.dataClass = dataClass;
-        this.marker = MarkerManager.getMarker(marker);
+        this.markerName = "";
         this.fileToIdConverter = fileToIdConverter;
         this.eagerLoadPredicate = eagerLoadPredicate;
     }
@@ -129,7 +129,7 @@ public class LazyJsonDataManager<T> extends SimplePreparableReloadListener<LazyJ
             }
             return LoadResult.success(data);
         } catch (JsonParseException | IllegalArgumentException e) {
-            GunMod.LOGGER.error(marker, "Failed to load data file {}", id, e);
+            GunMod.LOGGER.error("Failed to load data file {}", id, e);
             return LoadResult.failure();
         }
     }
@@ -145,7 +145,7 @@ public class LazyJsonDataManager<T> extends SimplePreparableReloadListener<LazyJ
         try (Reader reader = openReader(manager, resourcePath)) {
             return reader == null ? null : GsonHelper.fromJson(gson, reader, JsonElement.class, true);
         } catch (IOException | JsonParseException | IllegalArgumentException exception) {
-            GunMod.LOGGER.error(marker, "Failed to read raw data file {}", resourcePath, exception);
+            GunMod.LOGGER.error("Failed to read raw data file {}", resourcePath, exception);
             return null;
         }
     }
@@ -154,7 +154,7 @@ public class LazyJsonDataManager<T> extends SimplePreparableReloadListener<LazyJ
         return dataClass;
     }
 
-    public Marker getMarker() {
+    public String getMarker() {
         return marker;
     }
 

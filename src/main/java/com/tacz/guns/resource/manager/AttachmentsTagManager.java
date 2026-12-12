@@ -25,14 +25,14 @@ public class AttachmentsTagManager extends SimplePreparableReloadListener<Map<Id
     private final Map<Identifier, Set<String>> allowAttachments = Maps.newHashMap();
 
     private final Gson gson;
-    private final Marker marker;
+    private final String markerName;
 
     private final FileToIdConverter fileToIdConverter;
     protected Map<Identifier, String> networkCache;
 
     public AttachmentsTagManager() {
         this.gson = CommonAssetsManager.GSON;
-        this.marker = MarkerManager.getMarker("AllowTagManager");
+        this.markerName = MarkerManager.getMarker("AllowTagManager");
         this.fileToIdConverter = FileToIdConverter.json("tacz_tags/attachments");
     }
 
@@ -63,7 +63,7 @@ public class AttachmentsTagManager extends SimplePreparableReloadListener<Map<Id
                         }
                     }
                 } catch (JsonParseException e) {
-                    GunMod.LOGGER.error(marker, "Failed to parse data file {}", id, e);
+                    GunMod.LOGGER.error("Failed to parse data file {}", id, e);
                 }
             }
 

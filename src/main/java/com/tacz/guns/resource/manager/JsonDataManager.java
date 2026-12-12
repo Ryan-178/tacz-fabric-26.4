@@ -26,18 +26,18 @@ public class JsonDataManager<T> extends SimplePreparableReloadListener<Map<Ident
 
     private final Gson gson;
     private final Class<T> dataClass;
-    private final Marker marker;
+    private final String markerName;
 
     private final FileToIdConverter fileToIdConverter;
 
-    public JsonDataManager(Class<T> dataClass, Gson pGson, String directory, String marker) {
-        this(dataClass, pGson, FileToIdConverter.json(directory), marker);
+    public JsonDataManager(Class<T> dataClass, Gson pGson, String directory, String markerName) {
+        this(dataClass, pGson, FileToIdConverter.json(directory), markerName);
     }
 
-    public JsonDataManager(Class<T> dataClass, Gson pGson, FileToIdConverter fileToIdConverter, String marker) {
+    public JsonDataManager(Class<T> dataClass, Gson pGson, FileToIdConverter fileToIdConverter, String markerName) {
         this.gson = pGson;
         this.dataClass = dataClass;
-        this.marker = MarkerManager.getMarker(marker);
+        this.markerName = "";
         this.fileToIdConverter = fileToIdConverter;
     }
 
@@ -59,7 +59,7 @@ public class JsonDataManager<T> extends SimplePreparableReloadListener<Map<Ident
                     dataMap.put(id, data);
                 }
             } catch (JsonParseException | IllegalArgumentException e) {
-                GunMod.LOGGER.error(marker, "Failed to load data file {}", id, e);
+                GunMod.LOGGER.error("Failed to load data file {}", id, e);
             }
         }
     }
@@ -72,7 +72,7 @@ public class JsonDataManager<T> extends SimplePreparableReloadListener<Map<Ident
         return dataClass;
     }
 
-    public Marker getMarker() {
+    public String getMarker() {
         return marker;
     }
 

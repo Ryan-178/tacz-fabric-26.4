@@ -1,5 +1,9 @@
 package com.tacz.guns.item;
 
+import com.tacz.guns.fabric.port.StackData;
+
+import com.tacz.guns.util.TaczMath;
+
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.GunProperties;
 import com.tacz.guns.api.GunProperty;
@@ -147,7 +151,7 @@ public class ModernKineticGunScriptAPI {
         // 子弹飞行速度
         float speed = modifyProperty(GunProperties.AMMO_SPEED, Float.class, cacheProperty.getCache(GunProperties.AMMO_SPEED));
         speed *= AmmoConfig.GLOBAL_BULLET_SPEED_MODIFIER.get();
-        float processedSpeed = Mth.clamp((speed / 20) * projectileSpeedMultiplier, 0, Float.MAX_VALUE);
+        float processedSpeed = TaczMath.clamp((speed / 20) * projectileSpeedMultiplier, 0, Float.MAX_VALUE);
         // 弹丸数量
         int bulletAmount = modifyProperty(GunProperties.RuntimeOnly.BULLET_AMOUNT, Integer.class, Math.max(bulletData.getBulletAmount(), 1));
 
@@ -490,7 +494,7 @@ public class ModernKineticGunScriptAPI {
     }
 
     private float clampMultiplier(float multiplier) {
-        return Mth.clamp(multiplier, 0f, 256f);
+        return TaczMath.clamp(multiplier, 0f, 256f);
     }
 
     /**
@@ -942,7 +946,7 @@ public class ModernKineticGunScriptAPI {
         gunIndex = gunIndexOptional.orElse(null);
         abstractGunItem = gunItem;
         if (itemStack.hasTag()) {
-            nbtUtil = new LuaNbtAccessor(itemStack.getTag());
+            nbtUtil = new LuaNbtAccessor(StackData.getTag(itemStack));
         }
     }
 

@@ -1,5 +1,7 @@
 package com.tacz.guns.api.item.nbt;
 
+import com.tacz.guns.fabric.port.StackData;
+
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.item.IAttachment;
 import net.minecraft.nbt.CompoundTag;
@@ -19,7 +21,7 @@ public interface AttachmentItemDataAccessor extends IAttachment {
 
     // 仅检查给定的 CompoundTag 是否具有配件 ID ，不校验其是否存在
     static boolean isAttachmentLike(CompoundTag tag) {
-        return tag.contains(ATTACHMENT_ID_TAG, Tag.TAG_STRING);
+        return tag.contains(ATTACHMENT_ID_TAG);
     }
 
     @Nonnull
@@ -38,7 +40,7 @@ public interface AttachmentItemDataAccessor extends IAttachment {
         if (nbt == null) {
             return 0;
         }
-        if (nbt.contains(ZOOM_NUMBER_TAG, Tag.TAG_INT)) {
+        if (nbt.contains(ZOOM_NUMBER_TAG)) {
             return nbt.getIntOr(ZOOM_NUMBER_TAG, 0);
         }
         return 0;
@@ -51,13 +53,13 @@ public interface AttachmentItemDataAccessor extends IAttachment {
     @Override
     @Nonnull
     default Identifier getAttachmentId(ItemStack attachmentStack) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
         return getAttachmentIdFromTag(nbt);
     }
 
     @Override
     default void setAttachmentId(ItemStack attachmentStack, @Nullable Identifier attachmentId) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
         if (attachmentId != null) {
             nbt.putString(ATTACHMENT_ID_TAG, attachmentId.toString());
         }
@@ -66,8 +68,8 @@ public interface AttachmentItemDataAccessor extends IAttachment {
     @Override
     @Nullable
     default Identifier getSkinId(ItemStack attachmentStack) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
-        if (nbt.contains(SKIN_ID_TAG, Tag.TAG_STRING)) {
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
+        if (nbt.contains(SKIN_ID_TAG)) {
             return Identifier.tryParse(nbt.getStringOr(SKIN_ID_TAG, ""));
         }
         return null;
@@ -75,7 +77,7 @@ public interface AttachmentItemDataAccessor extends IAttachment {
 
     @Override
     default void setSkinId(ItemStack attachmentStack, @Nullable Identifier skinId) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
         if (skinId != null) {
             nbt.putString(SKIN_ID_TAG, skinId.toString());
         } else {
@@ -85,25 +87,25 @@ public interface AttachmentItemDataAccessor extends IAttachment {
 
     @Override
     default int getZoomNumber(ItemStack attachmentStack) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
         return getZoomNumberFromTag(nbt);
     }
 
     @Override
     default void setZoomNumber(ItemStack attachmentStack, int zoomNumber) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
         setZoomNumberToTag(nbt, zoomNumber);
     }
 
     @Override
     default boolean hasCustomLaserColor(ItemStack attachmentStack) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
-        return nbt.contains(LASER_COLOR_TAG, Tag.TAG_INT);
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
+        return nbt.contains(LASER_COLOR_TAG);
     }
 
     @Override
     default int getLaserColor(ItemStack attachmentStack) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
         if (!hasCustomLaserColor(attachmentStack)) {
             return 0xFF0000;
         }
@@ -112,7 +114,7 @@ public interface AttachmentItemDataAccessor extends IAttachment {
 
     @Override
     default void setLaserColor(ItemStack attachmentStack, int color) {
-        CompoundTag nbt = attachmentStack.getOrCreateTag();
+        CompoundTag nbt = StackData.getOrCreateTag(attachmentStack);
         nbt.putInt(LASER_COLOR_TAG, color);
     }
 }

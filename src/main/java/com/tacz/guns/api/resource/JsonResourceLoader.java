@@ -28,15 +28,15 @@ import java.util.zip.ZipFile;
 @Deprecated
 @ApiStatus.Internal
 public abstract class JsonResourceLoader<T> {
-    private final Marker marker;
+    private final String markerName;
     private final Pattern pattern;
     private final String domain;
 
     private final Class<T> dataClass;
 
-    public JsonResourceLoader(Class<T> dataClass, String marker, String domain) {
+    public JsonResourceLoader(Class<T> dataClass, String markerName, String domain) {
         this.dataClass = dataClass;
-        this.marker = MarkerManager.getMarker(marker);
+        this.markerName = "";
         this.domain = domain;
         this.pattern = Pattern.compile("^(\\w+)/" + domain + "/([\\w/]+)\\.json$");
     }
@@ -52,7 +52,7 @@ public abstract class JsonResourceLoader<T> {
             String path = matcher.group(2);
             ZipEntry entry = zipFile.getEntry(zipPath);
             if (entry == null) {
-                GunMod.LOGGER.warn(marker, "{} file don't exist", zipPath);
+                GunMod.LOGGER.warn("{} file don't exist", zipPath);
                 return false;
             }
             try (InputStream stream = zipFile.getInputStream(entry)) {
@@ -61,7 +61,7 @@ public abstract class JsonResourceLoader<T> {
                 resolveJson(registryName, json);
                 return true;
             } catch (IOException | JsonSyntaxException | JsonIOException exception) {
-                GunMod.LOGGER.warn(marker, "Failed to read file: {}, entry: {}", zipFile, entry);
+                GunMod.LOGGER.warn("Failed to read file: {}, entry: {}", zipFile, entry);
                 exception.printStackTrace();
             }
         }
@@ -76,14 +76,14 @@ public abstract class JsonResourceLoader<T> {
                     String json = IOUtils.toString(stream, StandardCharsets.UTF_8);
                     resolveJson(id, json);
                 } catch (IOException | JsonSyntaxException | JsonIOException exception) {
-                    GunMod.LOGGER.warn(marker, "Failed to read file: {}", file);
+                    GunMod.LOGGER.warn("Failed to read file: {}", file);
                     exception.printStackTrace();
                 }
             });
             try {
                 Files.walkFileTree(filePath, visitor);
             } catch (IOException e) {
-                GunMod.LOGGER.warn(marker, "Failed to walk file tree: {}", filePath);
+                GunMod.LOGGER.warn("Failed to walk file tree: {}", filePath);
                 e.printStackTrace();
             }
         }

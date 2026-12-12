@@ -1,5 +1,7 @@
 package com.tacz.guns.item;
 
+import com.tacz.guns.fabric.port.StackData;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
@@ -19,14 +21,14 @@ public enum GunTooltipPart {
     }
 
     public static int getHideFlags(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag != null && tag.contains("HideFlags", Tag.TAG_ANY_NUMERIC)) {
+        CompoundTag tag = StackData.getTag(stack);
+        if (tag != null && tag.contains("HideFlags")) {
             return tag.getIntOr("HideFlags", 0);
         }
         return stack.getItem().getDefaultTooltipHideFlags(stack);
     }
 
     public static void setHideFlags(ItemStack stack, int mask) {
-        stack.getOrCreateTag().putInt("HideFlags", mask);
+        StackData.getOrCreateTag(stack).putInt("HideFlags", mask);
     }
 }
