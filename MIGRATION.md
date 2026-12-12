@@ -1322,3 +1322,81 @@ jar 4.5M，内含：`tacz.mixins.json`、2 个混入类、5 个渲染类、6 个
 2. **枪模没有内置模型**：`modern_kinetic_gun` 与 `m67` 的 bedrock 模型在枪包（`assets/tacz/custom/`）里，由数据包提供，当前用 `tacz:basic_bullet` 兜底，装枪包后应自动走正确的模型。
 3. **动画状态机未驱动**：`v1/common/animation` 与 `mae` 已编译通过，但没有任何代码在每帧推进动画状态，枪的开火/换弹动作还不会动。
 4. **GUI 界面**：三个 `createMenu` 仍返回 `null`，弹药箱/工作台的容器界面属 UI 层。
+
+---
+
+### 4.31 枪包全量加载打通：0 失败，枪 70 / 配件 128 / 弹药 25
+
+这是整个迁移里最关键的一次突破，也是此前一直卡着的「装了模组但一把枪都没有」的根因。四个问题互相掩盖，逐个拆开后一次性归零。
+
+**一、注册器全被注释掉了**
+
+`GunMod.onInitialize` 里原先只有 `ModSounds.SOUNDS.register()`，物品、方块、方块实体、实体、属性、创造标签的注册调用全部是注释状态（旁边写着「待移植」）。补回后立刻暴露下一个问题。
+
+**二、26.4 的注册时序：`id not set`**
+
+26.4 的 `BlockBehaviour$Properties#effectiveDrops` 与 `Item$Properties#itemIdOrThrow` 都会读一个**必须由 `setId(ResourceKey)` 预先填好的 id**。而 `DeferredRegister` 的 supplier 是在注册表填充时才调用的，构造时拿不到 id，于是直接抛 `Block id not set`。
+
+解法不是给每个方块手写 `setId`，而是让注册器在调用 supplier 前后用线程本地变量传递 id：
+
+```java
+// fabric/registry/BlockProps
+public static BlockBehaviour.Properties of() {
+    ResourceKey<Block> key = CURRENT.get();   // DeferredRegister 在调 supplier 前后 begin/end
+    return key == null ? BlockBehaviour.Properties.of() : BlockBehaviour.Properties.of().setId(key);
+}
+```
+
+6 个方块类改 `BlockProps.of()`，4 个物品类改 `ItemProps.of()`，`DeferredRegister.register()` 里 `begin(key)` / `end()`。一行不用改调用方。
+
+**三、`Identifier` 不能被 Gson 反序列化（305 → 210 → 0 的关键）**
+
+1.20.1 的 `ResourceLocation` 能被 Gson 直接吃；26.4 的 `Identifier` 是不可变值对象，反射适配器会把它当结构体，遇到 JSON 里的字符串就抛：
+
+```
+JsonSyntaxException: Expected BEGIN_OBJECT but was STRING at path $.display
+```
+
+枪包里每个索引与数据文件都有若干个 id 字段，所以**整包一行都读不进来**。新增 `IdentifierSerializer`（`JsonSerializer` + `JsonDeserializer`，string ↔ `Identifier.tryParse`）注册进 `CommonAssetsManager.GSON` 后，弹药 25 条立刻全部通过（305 → 210）。
+
+**四、重载监听器的顺序与屏障（210 → 0）**
+
+剩下 210 个失败全是 `index/*`：索引要先读 `data/*` 的解析结果（`CommonAttachmentIndex.checkData` 会去 `getAttachmentData(...)`）。原来用 `CompletableFuture.allOf` 并行跑，顺序丢了。
+
+改成串行时踩了两个坑，都表现为**服务器永远起不来**（日志停在 `Loaded 1919 advancements`，`main` 卡在 `MinecraftServer.Main` 的 `blockUntilDone`，而所有 `Worker-Main-*` 线程空闲）：
+
+1. **不能忘掉外层 `barrier.wait()`**。`SimpleReloadInstance` 用它给每个 listener 计数，少调一次 `allDone` 永不完成。
+2. **子监听器的线程池必须传 `Runnable::run`**（原地执行）。传 `backgroundExecutor` 会让每个 `thenCompose` 都在池里等下一个，顺序既没有保证，也可能互等。
+
+最终形态：
+
+```java
+return barrier.wait(null).thenCompose(ignored -> {
+    for (PreparableReloadListener listener : collected) {
+        listener.reload(sharedState, Runnable::run, serialBarrier, Runnable::run).join();
+    }
+    return CompletableFuture.<Void>completedFuture(null);
+});
+```
+
+**五、两个收尾问题**
+
+- `TabConfig.DEFAULT_TABS` 是 `static final`，类初始化时 `ModItems.GUN_SMITH_TABLE.get()` 会拿到空的 `Optional`，整类初始化失败，连带枪包读不进来。改成懒加载 `defaultTabs()`。
+- `TabConfig` 的 `icon` 字段原来用 `context.deserialize(json, ItemStack.class)`，26.4 的 `ItemStack` 内部是数据组件表，Gson 会撞上 `Holder` 接口（`Interfaces can't be instantiated`）。改成手动读 `{id, count}`。
+- `CommonBlockIndex.checkData` 里配方过滤器的 `checkArgument` 去掉：合成系统还没移植，`getRecipeFilter` 返回 null 属正常，不该让方块索引整条失败。
+
+**六、验证**
+
+```
+[Server thread/INFO] Done (3.497s)! For help, type "help"
+System chat: 枪包资源: 已加载 (枪 70 / 弹药 25 / 配件 128)
+System chat: 前几把: m107, m16a4, m700, qr_24, ump45
+System chat: GunOperator: 已接线
+--- 失败数: 0
+```
+
+javac 直编（`-Xmaxerrs 100000`）**0 错误**，`gradle build` 全绿，服务端 `Failed to load data file` 计数 **0**。
+
+**这一条打通意味着什么**
+
+在此之前，模组能编译、能加载、`/tacz status` 能回话，但枪包里 70 把枪、128 个配件一条数据都没有 —— 打开创造模式背包是空的，工作台无货可造，射击逻辑没有任何数据可读。现在这三张表都是实的，后续所有 gameplay（射击、换弹、改装、合成）才有输入。
