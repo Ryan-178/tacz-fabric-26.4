@@ -155,7 +155,7 @@ public final class SmokeDirectionData {
             if (component == null || !component.isJsonPrimitive() || !component.getAsJsonPrimitive().isNumber()) {
                 return null;
             }
-            dir[i] = component.floatValue();
+            dir[i] = component.getAsFloat();
             if (!Float.isFinite(dir[i])) {
                 return null;
             }

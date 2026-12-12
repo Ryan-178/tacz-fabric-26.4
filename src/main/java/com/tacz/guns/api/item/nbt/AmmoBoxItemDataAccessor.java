@@ -22,7 +22,7 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
     default Identifier getAmmoId(ItemStack ammoBox) {
         CompoundTag tag = StackData.getOrCreateTag(ammoBox);
         if (tag.contains(AMMO_ID_TAG)) {
-            return Identifier.fromNamespaceAndPath(tag.getStringOr(AMMO_ID_TAG, ""));
+            return Identifier.parse(tag.getStringOr(AMMO_ID_TAG, ""));
         }
         return DefaultAssets.EMPTY_AMMO_ID;
     }

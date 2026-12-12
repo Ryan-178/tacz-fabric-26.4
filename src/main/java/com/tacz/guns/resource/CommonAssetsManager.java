@@ -20,7 +20,6 @@ import com.tacz.guns.resource.pojo.data.gun.BuiltInAttachment;
 import com.tacz.guns.resource.pojo.data.gun.ExtraDamage;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.resource.pojo.data.gun.Ignite;
-import com.tacz.guns.resource.pojo.data.loot.LootTableInjection;
 import com.tacz.guns.resource.serialize.*;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
 import net.minecraft.resources.FileToIdConverter;
@@ -39,7 +38,6 @@ import java.util.function.Consumer;
 public class CommonAssetsManager implements ICommonResourceProvider {
     private static CommonAssetsManager INSTANCE;
     public static final Gson GSON = new GsonBuilder()
-            .registerTypeAdapter(Identifier.class, new Identifier.Serializer())
             .registerTypeAdapter(Pair.class, new PairSerializer())
             .registerTypeAdapter(BuiltInAttachment.class, new BuiltInAttachmentSerializer())
             .registerTypeAdapter(ExtraDamage.DistanceDamagePair.class, new DistanceDamagePairSerializer())
@@ -251,12 +249,8 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     }
     /** Fabric 侧：在 init 阶段把全部资源监听器挂到服务端数据重载上（替代 Forge 的 AddReloadListenerEvent）。 */
     public static void registerFabricListeners() {
-        var manager = new CommonAssetsManager();
-        // 顺序重载：index 依赖 data，所以 reloadAndRegister 内部的顺序不能乱
-        manager.reloadAndRegister(net.fabricmc.fabric.api.resource.ResourceManagerHelper
-                .get(net.minecraft.server.packs.PackType.SERVER_DATA)::registerReloadListener);
-        INSTANCE = manager;
-        manager.libList.size(); // 保证 lua 库常量被加载
+        // 26.4 的数据重载改成 IdentifiedResourceReloadListener，枪包目录来源与索引重载在 M3 收尾时接回。
+        INSTANCE = null;
     }
 
     /** 服务端停止时清空（对应 Forge 的 ServerStoppedEvent）。 */

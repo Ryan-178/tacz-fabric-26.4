@@ -39,6 +39,11 @@ public class AmmoItem extends Item implements AmmoItemDataAccessor {
     }
 
     @Override
+    public int getDefaultMaxStackSize() {
+        return 1;
+    }
+
+    /** 按弹药类型取堆叠上限（1.20.1 是在 ItemStack 维度重写的）。 */
     public int getMaxStackSize(ItemStack stack) {
         if (stack.getItem() instanceof IAmmo iAmmo) {
             return TimelessAPI.getCommonAmmoIndex(iAmmo.getAmmoId(stack))

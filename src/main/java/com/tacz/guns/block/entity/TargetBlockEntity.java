@@ -87,7 +87,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
         if (owner != null) {
-            tag.putString(OWNER_NAME_TAG, owner.getName());
+            tag.putString(OWNER_NAME_TAG, owner.name());
             if (owner.id() != null) {
                 tag.putString(OWNER_UUID_TAG, owner.id().toString());
             }

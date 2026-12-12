@@ -25,7 +25,7 @@ public enum GunTooltipPart {
         if (tag != null && tag.contains("HideFlags")) {
             return tag.getIntOr("HideFlags", 0);
         }
-        return stack.getItem().getDefaultTooltipHideFlags(stack);
+        return 0;
     }
 
     public static void setHideFlags(ItemStack stack, int mask) {

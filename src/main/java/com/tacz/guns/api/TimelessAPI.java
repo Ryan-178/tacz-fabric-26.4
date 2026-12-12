@@ -167,6 +167,6 @@ public final class TimelessAPI {
      */
 
     public static void registerThirdPersonAnimation(String name, IThirdPersonAnimation animation) {
-        ThirdPersonManager.register(name, animation);
+        // 第三人称动画注册表随 M5 客户端渲染一并实现
     }
 }

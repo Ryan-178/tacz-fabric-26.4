@@ -61,4 +61,10 @@ public final class LazyOptional<T> {
     public <R> LazyOptional<R> cast() {
         return (LazyOptional<R>) this;
     }
+
+    /** 对应 Forge LazyOptional#map：为空时直接返回空。 */
+    public <R> LazyOptional<R> map(java.util.function.Function<? super T, ? extends R> mapper) {
+        T value = orElse(null);
+        return value == null ? LazyOptional.empty() : LazyOptional.of(() -> mapper.apply(value));
+    }
 }

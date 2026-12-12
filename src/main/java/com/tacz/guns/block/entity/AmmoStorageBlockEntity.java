@@ -90,21 +90,36 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.loadAdditional(tag);
-        inventory.load(tag.getList("Entries", Tag.TAG_COMPOUND));
+        tag.read("Entries", net.minecraft.nbt.CompoundTag.CODEC)
+                .ifPresent(w -> inventory.load(w.getListOrEmpty("L")));
     }
 
     @Override
     protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
-        tag.put("Entries", inventory.save());
+        net.minecraft.nbt.CompoundTag wrap = new net.minecraft.nbt.CompoundTag();
+        wrap.put("L", inventory.save());
+        tag.store("Entries", net.minecraft.nbt.CompoundTag.CODEC, wrap);
+    }
+
+    /** 掉落物携带库存数据用：把当前状态写进一个独立 CompoundTag。 */
+    public net.minecraft.nbt.CompoundTag saveForDrop() {
+        net.minecraft.nbt.CompoundTag wrap = new net.minecraft.nbt.CompoundTag();
+        wrap.put("L", inventory.save());
+        return wrap;
+    }
+
+    @Override
+    public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int id, net.minecraft.world.entity.player.Inventory inv,
+                                                                         net.minecraft.world.entity.player.Player player) {
+        // 弹药箱界面随 M5 客户端一并实现
+        return null;
     }
 
     @Override
     public Component getDisplayName() {
         return Component.translatable("gui.tacz.ammo_storage.title");
     }
-
-    @Override
 
     private void onInventoryChanged() {
         setChanged();

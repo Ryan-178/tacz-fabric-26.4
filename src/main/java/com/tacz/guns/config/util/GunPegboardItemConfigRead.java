@@ -20,8 +20,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 public final class GunPegboardItemConfigRead {
     private static final List<Identifier> WHITELIST = Lists.newArrayList();
     private static final List<Identifier> BLACKLIST = Lists.newArrayList();
-    private static final TagKey<Item> WHITELIST_ITEMS = ItemTags.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "gun_pegboard/whitelist"));
-    private static final TagKey<Item> BLACKLIST_ITEMS = ItemTags.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "gun_pegboard/blacklist"));
+    private static final TagKey<Item> WHITELIST_ITEMS = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "gun_pegboard/whitelist"));
+    private static final TagKey<Item> BLACKLIST_ITEMS = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "gun_pegboard/blacklist"));
 
     private GunPegboardItemConfigRead() {
     }

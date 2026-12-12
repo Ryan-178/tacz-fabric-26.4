@@ -36,7 +36,7 @@ public class PackConvertor {
     }
 
     public static void convert(CommandSourceStack source) {
-        Path resourcePacksPath = FMLPaths.GAMEDIR.get().resolve("tacz");
+        Path resourcePacksPath = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("tacz");
         File folder = resourcePacksPath.toFile();
         if (!folder.isDirectory()) {
             try {
@@ -315,7 +315,7 @@ public class PackConvertor {
         }
 
         public void convert() throws FileAlreadyExistsException {
-            Path newPath = FMLPaths.GAMEDIR.get().resolve("tacz");
+            Path newPath = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("tacz");
             String newName = file.getName().replace(".zip", "") + "_converted.zip";
             File newFile = new File(newPath.toFile(), newName);
 

@@ -5,7 +5,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.IItemHandler;
 import com.tacz.guns.fabric.port.IItemHandler;
 import org.jetbrains.annotations.NotNull;
 
@@ -240,7 +239,7 @@ public class AmmoStorageInventory implements IItemHandler {
             if (entry != null) {
                 CompoundTag tag = new CompoundTag();
                 tag.putByte("Slot", (byte) slot);
-                tag.put("Stack", entry.sample.save(new CompoundTag()));
+                tag.put("Stack", com.tacz.guns.util.ItemStackNbt.save(entry.sample));
                 tag.putLong("Count", entry.count);
                 result.add(tag);
             }
@@ -253,7 +252,7 @@ public class AmmoStorageInventory implements IItemHandler {
         Arrays.fill(entries, null);
         BitSet seenSlots = new BitSet(entries.length);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag tag = list.getCompound(i);
+            CompoundTag tag = list.getCompound(i).orElseGet(net.minecraft.nbt.CompoundTag::new);
             int oldSlot = tag.getIntOr("Slot", 0);
             if (!tag.contains("Slot") || oldSlot < 0 || oldSlot >= entries.length
                     || seenSlots.get(oldSlot) || !tag.contains("Stack")) {

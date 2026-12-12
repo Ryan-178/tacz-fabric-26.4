@@ -143,7 +143,7 @@ public class LazyJsonDataManager<T> extends SimplePreparableReloadListener<LazyJ
     @Nullable
     protected final JsonElement readResourceElement(ResourceManager manager, Identifier resourcePath) {
         try (Reader reader = openReader(manager, resourcePath)) {
-            return reader == null ? null : GsonHelper.fromJson(reader, JsonElement.class);
+            return reader == null ? null : com.google.gson.JsonParser.parseReader(reader);
         } catch (IOException | JsonParseException | IllegalArgumentException exception) {
             GunMod.LOGGER.error("Failed to read raw data file {}", resourcePath, exception);
             return null;
@@ -155,7 +155,7 @@ public class LazyJsonDataManager<T> extends SimplePreparableReloadListener<LazyJ
     }
 
     public String getMarker() {
-        return marker;
+        return "";
     }
 
     public Gson getGson() {

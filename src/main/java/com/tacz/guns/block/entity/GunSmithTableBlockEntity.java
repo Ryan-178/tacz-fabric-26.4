@@ -57,6 +57,13 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
 
 
     @Override
+    public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int id, net.minecraft.world.entity.player.Inventory inv,
+                                                                         net.minecraft.world.entity.player.Player player) {
+        // 枪械工作台界面随 M5 客户端一并实现
+        return null;
+    }
+
+    @Override
     public Component getDisplayName() {
         return Component.literal("Gun Smith Table");
     }

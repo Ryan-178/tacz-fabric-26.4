@@ -27,7 +27,7 @@ public class HeadShotAABBConfigRead {
     public static void addCheck(String text) {
         Matcher matcher = REG.matcher(text);
         if (matcher.find()) {
-            Identifier id = new Identifier(matcher.group(1));
+            Identifier id = Identifier.parse(matcher.group(1));
             double x1 = Double.parseDouble(matcher.group(2));
             double y1 = Double.parseDouble(matcher.group(3));
             double z1 = Double.parseDouble(matcher.group(4));

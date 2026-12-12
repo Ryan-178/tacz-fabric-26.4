@@ -22,6 +22,15 @@ public final class InventoryCapability {
         return LazyOptional.empty();
     }
 
+    /** 依次往各槽位塞入，返回塞不进去的剩余部分（对应 Forge 的 ItemHandlerHelper.insertItemStacked）。 */
+    public static net.minecraft.world.item.ItemStack insertStacked(IItemHandler handler, net.minecraft.world.item.ItemStack stack) {
+        net.minecraft.world.item.ItemStack remaining = stack;
+        for (int slot = 0; slot < handler.getSlots() && !remaining.isEmpty(); slot++) {
+            remaining = handler.insertItem(slot, remaining, false);
+        }
+        return remaining;
+    }
+
     /** 玩家主背包（27 格快捷栏 + 背包，不含护甲与副手）的 {@link IItemHandler} 视图。 */
     public static final class PlayerInventoryHandler implements IItemHandler {
         private final Player player;

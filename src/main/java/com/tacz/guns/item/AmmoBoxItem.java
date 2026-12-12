@@ -86,7 +86,7 @@ public class AmmoBoxItem extends Item implements DyeableLeatherItem, AmmoBoxItem
     }
 
     private static int getTagColor(ItemStack stack) {
-        CompoundTag compoundtag = stack.getTagElement(DISPLAY_TAG);
+        CompoundTag compoundtag = stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getCompound(DISPLAY_TAG).orElseGet(CompoundTag::new);
         return compoundtag != null && compoundtag.contains(COLOR_TAG) ? compoundtag.getIntOr(COLOR_TAG, 0) : 0x727d6b;
     }
 

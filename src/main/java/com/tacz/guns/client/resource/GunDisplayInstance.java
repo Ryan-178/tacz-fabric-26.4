@@ -9,4 +9,8 @@ package com.tacz.guns.client.resource;
 public class GunDisplayInstance {
     public GunDisplayInstance() {
     }
+
+    public float getIronZoom() {
+        return 1.0F;
+    }
 }

@@ -7,7 +7,9 @@ import net.minecraft.world.entity.player.Player;
 @SuppressWarnings("unused")
 public record LuaEntityAccessor(LivingEntity entity) {
     public void sendSystemMessage(Component message) {
-        entity.sendSystemMessage(message);
+        if (entity instanceof net.minecraft.world.entity.player.Player player) {
+            player.sendSystemMessage(message);
+        }
     }
 
     public void sendActionBar(Component message) {
@@ -21,7 +23,8 @@ public record LuaEntityAccessor(LivingEntity entity) {
     }
 
     public boolean hurt(float amount) {
-        return entity.hurt(entity.level().damageSources().generic(), amount);
+        entity.hurt(entity.level().damageSources().generic(), amount);
+        return true;
     }
 
     public Component literal(String text) {

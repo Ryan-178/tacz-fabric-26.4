@@ -135,25 +135,22 @@ public class AmmoStorageBlock extends BaseEntityBlock {
         BlockEntity blockEntity = builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
         ItemStack stack = new ItemStack(state.getBlock());
         if (blockEntity instanceof AmmoStorageBlockEntity storage) {
-            net.minecraft.world.level.storage.TagValueOutput out =
-                    net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
-            storage.saveAdditional(out);
-            net.minecraft.nbt.CompoundTag tag = out.buildResult();
+            net.minecraft.nbt.CompoundTag tag = storage.saveForDrop();
             if (!tag.isEmpty()) {
                 stack.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
-                        net.minecraft.world.item.component.CustomData.of(tag));
+                        net.minecraft.world.item.component.TypedEntityData.of(storage.getType(), tag));
             }
         }
         return Collections.singletonList(stack);
     }
 
     @Override
-    public boolean hasAnalogOutputSignal(BlockState state) {
+    protected boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
     @Override
-    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (blockEntity instanceof AmmoStorageBlockEntity storage) {
             return storage.getComparatorSignal();

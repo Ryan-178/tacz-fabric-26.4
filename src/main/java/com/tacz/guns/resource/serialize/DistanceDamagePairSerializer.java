@@ -30,7 +30,7 @@ public class DistanceDamagePairSerializer implements JsonDeserializer<ExtraDamag
         float damage;
         JsonPrimitive jsonPrimitive = jsonObject.get("distance").getAsJsonPrimitive();
         if (jsonPrimitive.isNumber()) {
-            distance = jsonPrimitive.floatValue();
+            distance = jsonPrimitive.getAsFloat();
         } else if (jsonPrimitive.isString()) {
             if (INFINITE.equals(jsonPrimitive.getAsString())) {
                 distance = Float.MAX_VALUE;
@@ -38,7 +38,7 @@ public class DistanceDamagePairSerializer implements JsonDeserializer<ExtraDamag
                 throw new JsonSyntaxException("Expected " + json + " to be a DistanceDamagePair because it distance field is not is '" + INFINITE + "'");
             }
         }
-        damage = jsonObject.get("damage").floatValue();
+        damage = jsonObject.get("damage").getAsFloat();
         return new ExtraDamage.DistanceDamagePair(distance, damage);
     }
 }

@@ -41,8 +41,9 @@ public class ModItems {
     public static RegistryEntry<Item> AMMO_STORAGE_DIAMOND = ITEMS.register("ammo_storage_diamond", () -> new AmmoStorageBlockItem(ModBlocks.AMMO_STORAGE_DIAMOND.get()));
     public static RegistryEntry<Item> GUN_DISPLAY_CASE = ITEMS.register("gun_display_case", () -> new BlockItem(ModBlocks.GUN_DISPLAY_CASE.get(), new Item.Properties()) {
         @Override
-        public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("tooltip.tacz.gun_display_case").withStyle(ChatFormatting.GRAY));
+        public void appendHoverText(ItemStack stack, Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
+                                    java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
+            tooltip.accept(Component.translatable("tooltip.tacz.gun_display_case").withStyle(ChatFormatting.GRAY));
         }
     });
     public static RegistryEntry<Item> AMMO_BOX = ITEMS.register("ammo_box", AmmoBoxItem::new);

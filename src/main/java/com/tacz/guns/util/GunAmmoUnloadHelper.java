@@ -67,11 +67,13 @@ public final class GunAmmoUnloadHelper {
             int count = Math.min(remaining, ammoIndex.getStackSize());
             ItemStack ammoStack = AmmoItemBuilder.create().setId(ammoId).setCount(count).build();
             if (shooter instanceof Player player) {
-                ItemHandlerHelper.giveItemToPlayer(player, ammoStack);
+                player.getInventory().add(ammoStack);
             } else {
-                ItemStack overflow = inventory == null ? ammoStack : ItemHandlerHelper.insertItemStacked(inventory, ammoStack, false);
+                ItemStack overflow = inventory == null ? ammoStack : com.tacz.guns.fabric.port.InventoryCapability.insertStacked(inventory, ammoStack);
                 if (!overflow.isEmpty()) {
-                    shooter.spawnAtLocation(overflow);
+                    if (shooter.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                    shooter.spawnAtLocation(serverLevel, overflow);
+                }
                 }
             }
             remaining -= count;

@@ -48,7 +48,7 @@ public final class AmmoBlockConfigRead {
             }
             if (isTag) {
                 // 配置加载时 tag 尚未绑定，缓存 TagKey 可随数据包重载自动匹配新内容。
-                tags.add(BlockTags.create(id));
+                tags.add(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id));
             } else if (BuiltInRegistries.BLOCK.containsKey(id)) {
                 blocks.add(BuiltInRegistries.BLOCK.getValue(id));
             } else {

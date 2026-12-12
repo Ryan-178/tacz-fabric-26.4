@@ -8,7 +8,6 @@ import com.tacz.guns.api.event.common.AttachmentPropertyEvent;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.modifier.IAttachmentModifier;
 import com.tacz.guns.entity.shooter.ShooterDataHolder;
-import com.tacz.guns.event.ChangeGunPropertyEvent;
 import com.tacz.guns.resource.manager.AttachmentScriptManager;
 import com.tacz.guns.resource.modifier.custom.*;
 import com.tacz.guns.resource.pojo.data.attachment.Modifier;
@@ -57,8 +56,6 @@ public class AttachmentPropertyManager {
             AttachmentCacheProperty cacheProperty = new AttachmentCacheProperty();
             // 发布事件
             AttachmentPropertyEvent event = new AttachmentPropertyEvent(gunItem, cacheProperty);
-            ChangeGunPropertyEvent.internalOnAttachmentPropertyEvent(event);
-            event.postEventToKubeJS(event);
             TaczEventBus.post(event);
             // 让脚本更新缓存
             IGunOperator operator = IGunOperator.fromLivingEntity(shooter);

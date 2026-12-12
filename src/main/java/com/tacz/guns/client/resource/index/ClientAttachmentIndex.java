@@ -9,4 +9,8 @@ public class ClientAttachmentIndex {
     public String getTooltipKey() {
         return "";
     }
+
+    public float[] getZoom() {
+        return new float[]{1.0F};
+    }
 }

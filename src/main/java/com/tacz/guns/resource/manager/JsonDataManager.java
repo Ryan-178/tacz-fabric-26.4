@@ -73,7 +73,7 @@ public class JsonDataManager<T> extends SimplePreparableReloadListener<Map<Ident
     }
 
     public String getMarker() {
-        return marker;
+        return "";
     }
 
     public Gson getGson() {

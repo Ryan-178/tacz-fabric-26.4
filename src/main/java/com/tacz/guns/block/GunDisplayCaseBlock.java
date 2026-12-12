@@ -14,6 +14,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.util.RandomSource;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -126,7 +130,8 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState facingState, LevelAccessor level, BlockPos currentPos, BlockPos facingPos) {
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess tickAccess, BlockPos currentPos,
+                                     Direction direction, BlockPos facingPos, BlockState facingState, RandomSource random) {
         BooleanProperty property = propertyForDirection(state.getValue(FACING), direction);
         if (property != null && state.getValue(property) && !connectsTo(state, facingState)) {
             return state.setValue(property, false);
@@ -143,7 +148,8 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack handStack, BlockState state, Level level, BlockPos pos, Player player,
+                                          InteractionHand hand, BlockHitResult hit) {
         ItemStack held = player.getItemInHand(hand);
         boolean holdingGun = held.getItem() instanceof IGun;
         if (player.isShiftKeyDown()) {
@@ -223,14 +229,11 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void onRemove(BlockState oldState, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!oldState.is(newState.getBlock())) {
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (blockEntity instanceof GunDisplayCaseBlockEntity displayCase) {
-                displayCase.dropAllItems();
-            }
+    protected void affectNeighborsAfterRemoval(BlockState oldState, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (blockEntity instanceof GunDisplayCaseBlockEntity displayCase) {
+            displayCase.dropAllItems();
         }
-        super.onRemove(oldState, level, pos, newState, movedByPiston);
     }
 
     @Override

@@ -97,7 +97,7 @@ public class EntityUtil {
             return null;
         }
         Vec3 hitBoxPos = hitPos.subtract(entity.position());
-        Identifier entityId = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
+        Identifier entityId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         // 有配置的调用配置
         if (entityId != null) {
             AABB aabb = HeadShotAABBConfigRead.getAABB(entityId);
@@ -118,8 +118,8 @@ public class EntityUtil {
         if (entity == null || !AmmoConfig.ENABLE_BULLET_DAMAGE_IGNORE_LIST.get()) {
             return false;
         }
-        Entity core = entity instanceof PartEntity<?> part ? part.getParent() : entity;
-        Identifier entityId = ForgeRegistries.ENTITY_TYPES.getKey(core.getType());
+        Entity core = entity;
+        Identifier entityId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(core.getType());
         return entityId != null && AmmoConfig.BULLET_DAMAGE_IGNORE_LIST.get().contains(entityId.toString());
     }
 }

@@ -4,4 +4,7 @@ package com.tacz.guns.client.renderer.item;
 public class ScreenItemVboContext {
     public void close() {
     }
+    public static boolean isActive() {
+        return false;
+    }
 }

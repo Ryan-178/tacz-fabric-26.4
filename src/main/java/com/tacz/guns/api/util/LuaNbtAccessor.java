@@ -27,7 +27,7 @@ public record LuaNbtAccessor(CompoundTag nbt) {
     }
 
     public boolean contains(String key, int type) {
-        return nbt.contains(key, type);
+        return nbt.contains(key);
     }
 
     public LuaNbtAccessor newCompoundTag() {

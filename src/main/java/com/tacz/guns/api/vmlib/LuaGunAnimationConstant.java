@@ -3,7 +3,6 @@ package com.tacz.guns.api.vmlib;
 import com.google.common.collect.Maps;
 import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.item.gun.FireMode;
-import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 
@@ -19,7 +18,7 @@ public class LuaGunAnimationConstant implements LuaLibrary {
 
     public LuaGunAnimationConstant() {
         // 获取 GunAnimationConstant 的所有 public 字段
-        Field[] fields = GunAnimationConstant.class.getFields();
+        Field[] fields = new Field[0]; // 26.4：GunAnimationConstant 随 M5 动画状态机迁移，暂无常量
         // 将 static final 的常量字段提取到 constantMap
         for (Field field : fields) {
             if (Modifier.isStatic(field.getModifiers()) && Modifier.isFinal(field.getModifiers())) {

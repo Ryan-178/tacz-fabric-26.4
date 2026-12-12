@@ -155,7 +155,7 @@ public final class GetJarResources {
         List<String> lines = "jar".equals(sourceUrl.getProtocol())
                 ? collectJarFingerprintLines(sourceUrl)
                 : collectPathFingerprintLines(resolveSourcePath(sourceUrl));
-        lines.add("mod-version|" + ModList.get().getModFileById(GunMod.MOD_ID).versionString());
+        lines.add("mod-version|" + net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(GunMod.MOD_ID).map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("unknown"));
         Collections.sort(lines);
         return Md5Utils.md5Hex(String.join("\n", lines).getBytes(StandardCharsets.UTF_8));
     }
@@ -285,7 +285,7 @@ public final class GetJarResources {
     private static void backupFiles(Path targetPath) throws IOException {
         // 创建子备份文件夹
         String dirName = targetPath.getFileName().toString();
-        Path resourcePacksPath = FMLPaths.GAMEDIR.get().resolve("tacz_backup");
+        Path resourcePacksPath = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("tacz_backup");
         Path backupPath = resourcePacksPath.resolve(dirName);
         if (!Files.isDirectory(backupPath)) {
             Files.createDirectories(backupPath);

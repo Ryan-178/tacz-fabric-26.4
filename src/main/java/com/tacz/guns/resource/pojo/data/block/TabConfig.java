@@ -68,9 +68,11 @@ public record TabConfig(Identifier id, String name, ItemStack icon) {
                 throw new JsonParseException("TabConfig must have an id");
             }
             Identifier id = context.deserialize(object.get("id"), Identifier.class);
-            ItemStack icon = CraftingHelper.getItemStack(GsonHelper.getAsJsonObject(object, "icon"), true);
             String name = GsonHelper.getAsString(object, "name", "tacz.type.unknown.name");
-            return new TabConfig(id, name, icon);
+            ItemStack iconStack = object.has("icon")
+                    ? context.deserialize(object.get("icon"), ItemStack.class)
+                    : ItemStack.EMPTY;
+            return new TabConfig(id, name, iconStack);
         }
     }
 

@@ -83,8 +83,4 @@ public class AttachmentItem extends Item implements AttachmentItemDataAccessor {
         return Optional.of(new AttachmentItemTooltip(this.getAttachmentId(stack), this.getType(stack), stack));
     }
 
-    @Override
-    public void verifyTagAfterLoad(@NotNull CompoundTag tag) {
-        updateAttachmentIdInTag(tag);
-    }
 }

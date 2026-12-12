@@ -77,7 +77,7 @@ public enum InaccuracyType {
     }
 
     private static boolean isMove(LivingEntity livingEntity) {
-        double distance = Math.abs(livingEntity.walkDist - livingEntity.walkDistO);
+        double distance = Math.abs(livingEntity.walkAnimation.speed(1.0F) - livingEntity.walkAnimation.speed(1.0F));
         if (livingEntity instanceof Player player) {
             distance = HitboxHelper.getPlayerVelocity(player).length();
         }

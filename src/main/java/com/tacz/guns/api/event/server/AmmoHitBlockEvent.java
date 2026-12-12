@@ -21,7 +21,6 @@ public class AmmoHitBlockEvent extends Event implements KubeJSGunEventPoster<Amm
         this.hitResult = hitResult;
         this.state = state;
         this.ammo = ammo;
-        postServerEventToKubeJS(this);
     }
 
     @Override
