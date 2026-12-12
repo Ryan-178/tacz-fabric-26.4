@@ -67,6 +67,7 @@ public class GunMod implements ModInitializer {
         // ModAttributes.ATTRIBUTES                      —— 属性
         // ModPainting.PAINTINGS                         —— 画
 
+        com.tacz.guns.fabric.port.StackData.init();
         NetworkHandler.init();
         com.tacz.guns.event.SyncedEntityDataEvents.init();
         com.tacz.guns.command.PortStatusCommand.register();

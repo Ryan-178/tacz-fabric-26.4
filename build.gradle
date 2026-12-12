@@ -15,11 +15,20 @@ repositories {
     mavenCentral()
 }
 
+repositories {
+    // TACZ 的配件脚本与动画用 LuaJ（上游用的是 FiguraMC 的 fork，支持自定义压缩的 Lua 字节码）
+    maven { url = "https://jitpack.io" }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:26.4"
 
     implementation "net.fabricmc:fabric-loader:0.20.1"
     implementation "net.fabricmc.fabric-api:fabric-api:0.169.3+26.4"
+
+    // 1.20.1 里由 Forge 的 jarJar 带进来；Fabric 要显式声明并打进产物
+    implementation include("com.github.FiguraMC.luaj:luaj-core:3.0.8-figura")
+    implementation include("com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura")
 
     // Forge 里由 Forge 自带，Fabric 环境下需要显式引入（原代码大量使用 @Nullable / @Nonnull）
     compileOnly "com.google.code.findbugs:jsr305:3.0.2"

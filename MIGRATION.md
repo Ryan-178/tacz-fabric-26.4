@@ -14,7 +14,7 @@
 - **实体同步数据框架**（`entity/sync`，10 个文件）：9 个 `SyncedDataKey` 已注册、脏数据按 tick 汇总下发
 - **TACZ 自己的事件总线**（`TaczEventBus`）与 `api.event.common.*` 的 10 个公开事件，附属模组可监听
 
-规模：83 个 Java 文件 / 5,427 行（`entity/sync` 那 10 个文件来自 MrCrayfish/Framework 的 LGPL 分支，文件头保留署名）。尚未完成的是 TACZ 的主体：枪械物品、枪包加载、射击与动画状态机、第一/第三人称渲染、simplebedrockmodel 骨骼模型。
+规模：86 个 Java 文件 / 5,575 行（含 `fabric/port/StackData`、自检与改写脚本）（`entity/sync` 那 10 个文件来自 MrCrayfish/Framework 的 LGPL 分支，文件头保留署名）。尚未完成的是 TACZ 的主体：枪械物品、枪包加载、射击与动画状态机、第一/第三人称渲染、simplebedrockmodel 骨骼模型。
 
 **为什么不能“顺着往下搬”：** 用静态依赖分析算过，`GunData`、`IGunOperator`、`ModernKineticGunItem`、`GunPackLoader` 这四个入口的依赖闭包是**同一个 341 文件强连通块**（占 799 个文件的 42%）。也就是说玩法层不能再切小块往下推，只能作为一个整体迁移，或者换策略（见第 6、8 节）。
 
@@ -133,6 +133,73 @@ TACZ 把“冷却、换弹状态、瞄准进度”这类**每 tick 都在变、�
 
 **另一条更隐蔽、也更致命的规则**（本轮实际崩了两次才发现）：**common 侧的类只要常量池里出现客户端 MC 类，专用服务端加载时就会直接抛 `Cannot load class ... in environment type SERVER`**。`Minecraft#player` 的静态类型是 `LocalPlayer`、`Minecraft#level` 是 `ClientLevel`，写一行 `Minecraft.getInstance().player` 就足够把类拖下水（`ServerMessageLevelUp` 就是这么炸的）。所以所有 S2C 报文的客户端逻辑必须放进 `client/network/ClientPacketHandlers` 这类**只在客户端执行时才被加载**的类，common 侧只留一句转调。
 
+### 4.7 M3 起步：批量改写器 + 数据组件替身（本轮新增）
+
+**（1）批量改写器 `tools/migrate.py`**
+
+把“语义等价的机械改写”从人工操作变成脚本：Forge import/注解剥离、`ResourceLocation → Identifier`
+（含两个构造器换成 `Identifier.fromNamespaceAndPath/parse`）、`CompoundTag` 的 8 个 getter → `getXxxOr(x, 默认值)`
+（与 1.20.1 “缺失返回 0/空串”语义一致）、`NumericTag#getAsInt` → `intValue()`、`Level.isClientSide` 字段 → 方法。
+`--dry-run` 只统计不落盘，`--list-rules` 列出全部规则。
+
+对 `api / resource / util / crafting / inventory / item / entity` 共 **310 个文件**跑一遍的改写量：
+`ResourceLocation→Identifier` 785 处、删 Forge import 177 条、`new ResourceLocation` 改工厂 76 处、
+删 Forge 注解 60 处、NBT getter 42 处、`NumericTag` 16 处。
+
+**（2）一次“量到底”的实验（已回退，结论保留）**
+
+把这 310 个文件真的搬进来编译，得到 **2,320 条错误**，分布如下（这是第一次拿到确定数字，而不是估计）：
+
+| 错误大类 | 条数 | 说明 |
+| --- | ---: | --- |
+| `cannot find symbol` | 1,584 | 绝大多数是下面几条的派生 |
+| `method does not override…` | 142 | 接口签名差异（Forge 接口 → Fabric/原版接口） |
+| `CompoundTag#contains` 参数不符 | 74 | 26.4 的 `contains` 只要 key，类型判断另走 `contains(k, type)` |
+| `org.luaj.vm2.*` 不存在 | ~110 | **依赖缺失**，不是代码问题（已修，见下） |
+| `MinecraftForge.*` 残余 | 28 | Forge 事件/工具类调用点，需逐个换 |
+| `com.tacz.guns.client.resource.index.*` 不存在 | 40+ | 客户端索引管理器未移植（M5 范围） |
+
+缺符号 top：`getOrCreateTag()` 116 次、`LuaTable` 74、`LogicalSide` 64、`CoerceJavaToLua` 46、`Event` 34。
+
+结论：**不能一把梭**，但错误不是散落的，而是集中在 4 个“根”上——(a) `ItemStack` 的通用 NBT、
+(b) LuaJ 依赖、(c) Forge 事件总线残余、(d) 客户端类。把 (a)(b) 先解决，剩下的才谈得上按包推进。
+
+**（3）根因 (b)：LuaJ 依赖打通**
+
+上游用 `com.github.FiguraMC.luaj:luaj-core/jse:3.0.8-figura`（经 JitPack），1.20.1 里由 Forge 的 jarJar 带进来，
+Fabric 必须显式声明。`build.gradle` 已加 JitPack 仓库 + `implementation include(...)`，一次性消掉该类 ~110 条错误。
+
+**（4）根因 (a)：`StackData` —— 用一个 `CompoundTag` 组件把 `getOrCreateTag()` 语义搬过来**
+
+26.4 的物品数据是注册式 `DataComponentType`，`ItemStack` 上已经没有“通用 NBT”。TACZ 全工程有 100+ 处
+`getOrCreateTag()`，逐个改成组件读写会连带改掉大量序列化代码。折中方案是注册**一个**组件：
+
+```java
+public static final DataComponentType<CompoundTag> GUN_DATA = Registry.register(
+        BuiltInRegistries.DATA_COMPONENT_TYPE,
+        Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "gun_data"),
+        DataComponentType.<CompoundTag>builder()
+                .persistent(CompoundTag.CODEC)              // 随存档
+                .networkSynchronized(ByteBufCodecs.COMPOUND_TAG)  // 随同步
+                .build());
+```
+
+`StackData.getOrCreateTag/getTag/hasTag/setTag/removeTag` 与 1.20.1 的 `ItemStack` 同名方法语义对齐，
+返回的是同一个 `CompoundTag` 实例，原地 `putInt` 依然有效。
+
+**已在真实服务端验证**（`/tacz nbt`）：
+
+```
+> tacz nbt
+  StackData 自检: 通过 (写读一致 / 存档往返 / 空物品无组件)
+```
+
+三条断言分别是：写入后读回一致；`ItemStack.CODEC` 编码→解码一圈后组件仍在（等价于“箱子里的枪重登还在”）；
+新物品不带组件（等价于 1.20.1 `hasTag()==false`）。
+
+**已知语义差异**：组件是类型化的，只对“真的带了 `tacz:gun_data`”的物品存在；1.20.1 里任何物品都能挂 NBT。
+所以调用点凡是“往非枪物品上写数据”的地方要单独确认。
+
 ## 5. 还没做的部分（按包）
 
 | 包 | 文件数 | 直接 import Forge 的文件 | 主要卡点 |
@@ -168,7 +235,7 @@ TACZ 把“冷却、换弹状态、瞄准进度”这类**每 tick 都在变、�
 | M1（已完成） | 工具链 + 入口 + 注册/网络/配置三件套 | 26.4 服务端能加载，jar 能出 |
 | M2（已完成，24/40） | 10 条 C2S + 10 条事件 S2C + 事件总线 + `/tacz status` | `/tacz status` 显示 24/40 |
 | M2.5（已完成） | 可在玩法层之前做的全做完了：时间戳同步（id 29/30）、`ServerMessageLevelUp`(17)、**`entity/sync` 同步框架 + `ServerMessageUpdateEntityData`(21)** | `/tacz status` 显示 24/40 与 9 个同步 key |
-| M3 | `resource` 枪包数据模型（JSON → record），先不碰 ItemStack | 能加载并解析默认枪包 `tacz_default_gun` |
+| M3（已起步） | 批量改写器 + LuaJ 依赖 + `StackData`（`getOrCreateTag` 的组件替身，已验收）→ 下一步按“根因”消错：Forge 事件总线残余 → `resource/pojo` + `serialize` | `/tacz nbt` 自检通过；310 文件实测 2,320 错已归因为 4 个根因 |
 | M4 | DataComponents 化的枪械数据载体 + `item/` 重写 | 能拿到枪、能读改装数据（无渲染） |
 | M5 | 移植 `simplebedrockmodel`（或改用 GeckoLib 4 的 26.4 版本） | 枪模能被渲染出来 |
 | M6 | 第一人称渲染 + 射击/后坐力/换弹状态机 | 能开枪 |

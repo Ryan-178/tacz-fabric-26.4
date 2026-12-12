@@ -33,7 +33,7 @@ src/main/java/com/tacz/guns/
 ├── fabric/registry/            DeferredRegister / RegistryEntry —— 替代 Forge 同名类
 ├── fabric/network/             NetworkChannel / PacketContext —— 替代 SimpleChannel
 ├── fabric/config/              ModConfigSpec / ModConfigRegistry —— 替代 ForgeConfigSpec
-├── fabric/port/                GunOperatorHooks —— 网络层与玩法层的接缝
+├── fabric/port/                GunOperatorHooks（玩法接缝）/ StackData（ItemStack 数据组件替身）
 ├── network/                    信道注册 + 24 条消息（11 C2S / 13 S2C）
 ├── api/event/common/           10 个对外公开的枪械事件
 ├── fabric/event/               Event / LogicalSide / TaczEventBus —— 替代 Forge 事件总线
@@ -45,6 +45,13 @@ src/main/java/com/tacz/guns/
 ├── config/                    14 个原样移植的配置类
 ├── init/ModSounds.java         注册器用法示例
 └── api/, client/               零散移植（DefaultAssets、CrosshairType）
+```
+
+## 工具
+
+```bash
+python3 tools/migrate.py --dry-run     # 统计机械改写量
+python3 tools/migrate.py --packages resource api   # 批量搬运并改写
 ```
 
 ## 许可证

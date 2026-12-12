@@ -39,6 +39,11 @@ public final class PortStatusCommand {
                             ? "  GunOperator: §a已接线"
                             : "  GunOperator: §c未接线（网络通、玩法未移植）"), false);
                     return 1;
+                }))
+                .then(Commands.literal("nbt").executes(context -> {
+                    CommandSourceStack source = context.getSource();
+                    boolean ok = com.tacz.guns.fabric.port.StackDataSelfTest.run(source);
+                    return ok ? 1 : 0;
                 }));
     }
 
