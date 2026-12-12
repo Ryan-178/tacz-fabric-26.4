@@ -162,19 +162,19 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
             return getDummyAmmoAmount(gunItem) > 0;
         }
         // 检查背包内的弹药数量
-        return shooter.getCapability(ForgeCapabilities.ITEM_HANDLER, null).map(cap -> {
-            // 背包检查
-            for (int i = 0; i < cap.getSlots(); i++) {
-                ItemStack checkAmmoStack = cap.getStackInSlot(i);
-                if (checkAmmoStack.getItem() instanceof IAmmo iAmmo && iAmmo.isAmmoOfGun(gunItem, checkAmmoStack)) {
-                    return true;
-                }
-                if (checkAmmoStack.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(gunItem, checkAmmoStack)) {
-                    return true;
-                }
-            }
+        if (!(shooter instanceof net.minecraft.world.entity.player.Player player)) {
             return false;
-        }).orElse(false);
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack checkAmmoStack = player.getInventory().getItem(i);
+            if (checkAmmoStack.getItem() instanceof IAmmo iAmmo && iAmmo.isAmmoOfGun(gunItem, checkAmmoStack)) {
+                return true;
+            }
+            if (checkAmmoStack.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(gunItem, checkAmmoStack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -225,7 +225,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
                 while (remaining > 0) {
                     int count = Math.min(remaining, stackSize);
                     ItemStack ammoItem = AmmoItemBuilder.create().setId(ammoId).setCount(count).build();
-                    ItemHandlerHelper.giveItemToPlayer(player, ammoItem);
+                    player.getInventory().add(ammoItem);
                     remaining -= count;
                 }
                 setCurrentAmmoCount(gunItem, 0);
@@ -337,7 +337,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         Identifier gunId = this.getGunId(stack);
         Optional<ClientGunIndex> gunIndex = TimelessAPI.getClientGunIndex(gunId);
         if (gunIndex.isPresent()) {
-            return Component.translatable(gunIndex.get().getName());
+            return Component.translatable(this.getDescriptionId());
         }
         return super.getName(stack);
     }
@@ -365,29 +365,6 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
             }
         });
         return stacks;
-    }
-
-    /**
-     * 阻止玩家手臂挥动
-     */
-    @Override
-    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
-        return true;
-    }
-
-    @Override
-    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(new IClientItemExtensions() {
-            GunItemRendererWrapper renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) {
-                    renderer = new GunItemRendererWrapper();
-                }
-                return renderer;
-            }
-        });
     }
 
     /**
@@ -446,19 +423,19 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
             return getDummyAmmoAmount(gun) > 0;
         }
         // 检查背包内的弹药数量
-        return shooter.getCapability(ForgeCapabilities.ITEM_HANDLER, null).map(cap -> {
-            // 背包检查
-            for (int i = 0; i < cap.getSlots(); i++) {
-                ItemStack checkAmmoStack = cap.getStackInSlot(i);
-                if (checkAmmoStack.getItem() instanceof IAmmo iAmmo && iAmmo.isAmmoOfGun(gun, checkAmmoStack)) {
-                    return true;
-                }
-                if (checkAmmoStack.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(gun, checkAmmoStack)) {
-                    return true;
-                }
-            }
+        if (!(shooter instanceof net.minecraft.world.entity.player.Player player)) {
             return false;
-        }).orElse(false);
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack checkAmmoStack = player.getInventory().getItem(i);
+            if (checkAmmoStack.getItem() instanceof IAmmo iAmmo && iAmmo.isAmmoOfGun(gun, checkAmmoStack)) {
+                return true;
+            }
+            if (checkAmmoStack.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(gun, checkAmmoStack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

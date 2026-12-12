@@ -494,3 +494,44 @@ level.explode(exploder, level.damageSources().explosion(exploder, owner), calcul
 **顺带**：`CommonAssetsManager` 补上 `ICommonResourceProvider#getRecipeFilter(Identifier)` 的实现（当前返回 null 表示不过滤，合成系统整体在 M6），并把被裁掉的 `RecipeFilter` 数据类以最小形态重建（`type` + `items` 两个字段，够资源加载链路跑通）。
 
 **257 条剩余**，分布已经很平均：`ModernKineticGunItem`(11)、`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)。下一轮主攻 `AbstractGunItem` / `ModernKineticGunItem` 的 Forge 物品搬运链路（`ForgeCapabilities.ITEM_HANDLER` + `ItemHandlerHelper` → Fabric `ItemStorage.SIDED`），这是枪械装填、子弹补给、配件装卸共同依赖的一条主干。
+
+## 4.19 M4 第八轮：枪械物品主干清零（257 → 237）
+
+`AbstractGunItem`（11 条）和 `ModernKineticGunItem`（11 条）都清到 0 了。这两个类是整个模组的主干——所有枪械物品都继承它们。
+
+**`AbstractGunItem`：Forge 能力系统整体换成背包直读**
+
+原来靠 `shooter.getCapability(ForgeCapabilities.ITEM_HANDLER, null).map(cap -> ...)` 遍历背包找弹药，Fabric 上不存在实体能力查询（`ItemStorage.SIDED` 只对标方块），最直接正确的写法就是读玩家自己的 `Inventory`：
+
+```java
+if (!(shooter instanceof Player player)) {
+    return false;
+}
+for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+    ItemStack stack = player.getInventory().getItem(i);
+    ...
+}
+```
+
+`ItemHandlerHelper.giveItemToPlayer(player, stack)` → `player.getInventory().add(stack)`。
+
+另外三处：
+- `onEntitySwing(ItemStack, LivingEntity)` 在 26.4 被整个移除，覆写删掉（阻止挥臂需要换别的办法，留 TODO 给渲染阶段）。
+- `initializeClient(Consumer<IClientItemExtensions>)` 是 Forge 专有，删除；`GunItemRendererWrapper` 占位类暂时没人调用。
+- `ClientGunIndex` 上没有 `getName()`，物品名回退到 `this.getDescriptionId()`（真正的显示名走枪包索引的 tooltip key，和 1.20.1 的 `GunTooltip` 一起留到 M6）。
+- `GunTooltip` 占位 record 补上四个字段（`stack`/`gun`/`ammoId`/`index`），满足调用签名。
+
+**`ModernKineticGunItem`**
+
+| 1.20.1 | 26.4 |
+| --- | --- |
+| `inventoryTick(ItemStack, Level, Entity, int slot, boolean selected)` | `inventoryTick(ItemStack, ServerLevel, Entity, EquipmentSlot)` |
+| `AttributeModifier(UUID, String, double, Operation)` | `AttributeModifier` 变成 **record**：`(Identifier id, double amount, Operation)`，非法 UUID 换固定 Identifier |
+| `AttributeModifier.Operation.ADDITION/MULTIPLY_TOTAL/MULTIPLY_BASE` | `ADD_VALUE` / `ADD_MULTIPLIED_TOTAL` / `ADD_MULTIPLIED_BASE` |
+| `LivingEntity#knockback(float, float, float)` | `knockback(double, double, double, DamageSource, float, boolean)` |
+| `LivingEntity#doEnchantDamageEffects(user, target)` | 方法移除，附魔附加伤害已并入 `hurt` |
+| `ForgeRegistries.MOB_EFFECTS.getValue(id)` | `BuiltInRegistries.MOB_EFFECT.getValue(id)`；`MobEffectInstance` 要 `Holder<MobEffect>`，用 `wrapAsHolder` |
+| `DebugCommand.DEBUG` / `GunMeleeDebug.showRange` | 调试命令属后续阶段，条件改为 `false`；`GunMeleeDebug` 补 `showRange` 空实现 |
+| log4j `MarkerManager` 残留 | 清理 |
+
+**237 条剩余**：`LivingEntitySpeedModifier`(10)、`GunPegboardBlockEntity`(10)、`GunDisplayCaseBlockEntity`(10)、`AmmoStorageBlockItem`(9)、`TargetBlockEntity`(9)、`StatueBlock`(10)、`TargetBlock`(10)。下一轮扫方块实体与方块类的 `useWithoutItem/useItemOn` 拆分和 `updateShape` 八参签名。

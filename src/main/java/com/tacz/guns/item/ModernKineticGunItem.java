@@ -11,7 +11,6 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.api.item.nbt.GunItemDataAccessor;
-import com.tacz.guns.command.sub.DebugCommand;
 import com.tacz.guns.debug.GunMeleeDebug;
 import com.tacz.guns.entity.EntityKineticBullet;
 import com.tacz.guns.entity.shooter.ShooterDataHolder;
@@ -55,8 +54,8 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
     public static final String TYPE_NAME = "modern_kinetic";
 
     private static final DoubleFunction<AttributeModifier> AM_FACTORY = amount -> new AttributeModifier(
-            UUID.randomUUID(), "TACZ Melee Damage",
-            amount, AttributeModifier.Operation.ADDITION
+            net.minecraft.resources.Identifier.fromNamespaceAndPath(com.tacz.guns.GunMod.MOD_ID, "melee_damage"),
+            amount, AttributeModifier.Operation.ADD_VALUE
     );
 
     public ModernKineticGunItem() {
@@ -64,8 +63,8 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        super.inventoryTick(stack, level, entity, slot, selected);
+    public void inventoryTick(ItemStack stack, net.minecraft.server.level.ServerLevel level, Entity entity, net.minecraft.world.entity.EquipmentSlot slot) {
+        super.inventoryTick(stack, level, entity, slot);
         if (level.isClientSide() || !(entity instanceof Player player) || stack == player.getMainHandItem()) {
             return;
         }
@@ -332,7 +331,7 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
                     .map(luaValue -> type.cast(CoerceLuaToJava.coerce(luaValue, type)))
                     .orElse(afterDefaultModification);
         } catch (Exception exception) {
-            GunMod.LOGGER.warn(MarkerManager.getMarker("Gun Script"), "Failed to modify gun property {}", id, exception);
+            GunMod.LOGGER.warn("", "Failed to modify gun property {}", id, exception);
             return afterDefaultModification;
         }
     }
@@ -551,7 +550,7 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
         }
 
         // Debug 模式
-        if (DebugCommand.DEBUG) {
+        if (false) {
             GunMeleeDebug.showRange(user, (int) Math.round(distance), centrePos, eyeVec, rangeAngle);
         }
     }
@@ -560,26 +559,26 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
         if (target.equals(user)) {
             return;
         }
-        target.knockback(knockback, (float) Math.sin(Math.toRadians(user.getYRot())), (float) -Math.cos(Math.toRadians(user.getYRot())));
+        target.knockback(knockback, Math.sin(Math.toRadians(user.getYRot())), -Math.cos(Math.toRadians(user.getYRot())), user.damageSources().mobAttack(user), 0.0F, false);
         if (user instanceof Player player) {
             target.hurt(user.damageSources().playerAttack(player), damage);
         } else {
             target.hurt(user.damageSources().mobAttack(user), damage);
         }
         // 修复近战枪械不触发神化词条/宝石的bug
-        user.doEnchantDamageEffects(user, target);
+        // 26.4：doEnchantDamageEffects 已移除，附魔附加伤害由 hurt 内部处理。
 
         if (!target.isAlive()) {
             return;
         }
         for (EffectData data : effects) {
-            MobEffect mobEffect = ForgeRegistries.MOB_EFFECTS.getValue(data.getEffectId());
+            MobEffect mobEffect = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getValue(data.getEffectId());
             if (mobEffect == null) {
                 continue;
             }
             int time = Math.max(0, data.getTime() * 20);
             int amplifier = Math.max(0, data.getAmplifier());
-            MobEffectInstance effectInstance = new MobEffectInstance(mobEffect, time, amplifier, false, data.isHideParticles());
+            MobEffectInstance effectInstance = new MobEffectInstance(net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.wrapAsHolder(mobEffect), time, amplifier, false, data.isHideParticles());
             target.addEffect(effectInstance);
         }
         if (user.level() instanceof ServerLevel serverLevel) {

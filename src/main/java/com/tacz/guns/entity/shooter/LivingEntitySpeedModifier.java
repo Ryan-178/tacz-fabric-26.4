@@ -43,7 +43,7 @@ public class LivingEntitySpeedModifier {
                     if (currentModifier == null || currentModifier.getAmount() != targetSpeed) {
                         speedModifier.removeModifier(WEIGHT_SPEED_MODIFIER_UUID);
                         speedModifier.addTransientModifier(new AttributeModifier(WEIGHT_SPEED_MODIFIER_UUID, "Gun Speed Modifier",
-                                targetSpeed, AttributeModifier.Operation.MULTIPLY_BASE));
+                                targetSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
                     }
                 }
 
@@ -54,7 +54,7 @@ public class LivingEntitySpeedModifier {
                     if (currentModifier == null || currentModifier.getAmount() != targetSpeed) {
                         speedModifier.removeModifier(EXTRA_SPEED_MODIFIER_UUID);
                         speedModifier.addTransientModifier(new AttributeModifier(EXTRA_SPEED_MODIFIER_UUID, "Extra Gun Speed Modifier",
-                                targetSpeed, AttributeModifier.Operation.MULTIPLY_TOTAL));
+                                targetSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                     }
                 }
             }
