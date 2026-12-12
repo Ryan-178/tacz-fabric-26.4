@@ -91,19 +91,19 @@ public final class TimelessAPI {
         return Optional.ofNullable(ClientIndexManager.BLOCK_INDEX.get(blockId));
     }
     public static Set<Map.Entry<Identifier, ClientGunIndex>> getAllClientGunIndex() {
-        return ClientIndexManager.getAllGuns();
+        return ClientIndexManager.getAllGunEntries();
     }
     public static Set<Map.Entry<Identifier, ClientAmmoIndex>> getAllClientAmmoIndex() {
-        return ClientIndexManager.getAllAmmo();
+        return ClientIndexManager.getAllAmmoEntries();
     }
     public static Set<Map.Entry<Identifier, ClientAttachmentIndex>> getAllClientAttachmentIndex() {
-        return ClientIndexManager.getAllAttachments();
+        return ClientIndexManager.getAllAttachmentEntries();
     }
     public static Set<Map.Entry<Identifier, ClientAttachmentVariantIndex>> getAllClientAttachmentVariantIndex() {
-        return ClientIndexManager.getAllAttachmentVariants();
+        return ClientIndexManager.getAllAttachmentVariantEntries();
     }
     public static Set<Map.Entry<Identifier, ClientSlotAdapterIndex>> getAllClientSlotAdapterIndex() {
-        return ClientIndexManager.getAllSlotAdapters();
+        return ClientIndexManager.getAllSlotAdapterEntries();
     }
 
     public static Optional<CommonBlockIndex> getCommonBlockIndex(Identifier blockId) {

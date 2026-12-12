@@ -656,3 +656,51 @@ return out.buildResult();
 - `TimelessAPI` 的 `Set<Entry<...>>` 与占位索引返回 `Collection` 不匹配（5 处），以及 `ThirdPersonManager` 缺失。
 - `TargetBlockEntity` 的 `GameProfile` 序列化：`writeGameProfile` / `GameProfile.Serializer` / `SkullBlockEntity#updateGameprofile` 在 26.4 全部不存在，需要换成 `GameProfile.CODEC`。
 - `saveWithoutMetadata()`（3 处）：26.4 的方块实体快照 API 变了。
+
+## 4.23 M4 第十二轮：物品栈 NBT 统一出口、GameProfile record 化（207 → 149）
+
+这轮一口气把几个「卡住整片文件」的硬点解决了，净降 58 条。
+
+**1. `ItemStack.of(CompoundTag)` / `save(CompoundTag)` 统一收口**
+
+26.4 只剩 `ItemStack.CODEC`，没有这两个静态方法。新建 `util/ItemStackNbt`：
+
+```java
+public static ItemStack load(CompoundTag tag)            // CODEC.parse(NbtOps, tag).result().orElse(EMPTY)
+public static CompoundTag save(ItemStack stack)          // 返回新 tag
+public static void write(ItemStack stack, CompoundTag t) // 合并写入已有 tag
+```
+
+解析失败一律回退 `ItemStack.EMPTY`，避免一个坏 NBT 把整条读取链打断。全项目的 `ItemStack.of(...)` / `stack.save(tag)` 都改走它。
+
+**2. `GameProfile` 在 authlib 里也变成 record 了**
+
+```java
+// 旧
+profile.getName(); profile.getId();
+// 26.4
+profile.name();    profile.id();
+```
+
+同时 `NbtUtils.writeGameProfile`、`NbtUtils.readGameProfile`、`SkullBlockEntity#updateGameprofile` 全部消失。`TargetBlockEntity` 改成自己存两个字段：
+
+- `OwnerName`（String）
+- `OwnerUuid`（String，可空）
+
+读取时用 `new GameProfile(uuid, name)` 还原。玩家皮肤解析交给客户端按名字缓存处理（注释里已标注）。
+
+**3. `TimelessAPI` 的索引遍历**
+
+`ClientIndexManager` 的 `getAllGuns()` 等返回的是 `Collection<V>`，但 API 层要的是 `Set<Map.Entry<Identifier, V>>`。补了五个 `getAllXxxEntries()` 直接返回内部 map 的 `entrySet()`，类型就对齐了。
+
+**4. `saveWithoutMetadata()` 消失**
+
+`TargetBlockEntity#getUpdateTag` 改成和枪架一致的写法：`TagValueOutput.createWithContext(...)` → `saveAdditional(out)` → `buildOut().buildResult()`。
+
+**顺带清掉的**
+
+- `BlockEntity#getRenderBoundingBox()` 在 26.4 已移除（3 处覆写删除）。
+- `BlockEntity` 里的 `this.level()` 方法调用改回字段 `this.level`。
+- `Component.Serializer.toJson/fromJson` 换成纯文本存取（`name.getString()` / `Component.literal(...)`），富文本样式留到 M6。
+
+**149 条剩余**继续按文件推进，主要集中在 `AmmoStorageBlockItem`(9→ 剩几处 `BlockItem.getBlockEntityData`)、`ModernKineticGunScriptAPI`(7)、`AmmoItem`(7)、`AttachmentItem`(7)、`AmmoStorageInventory`(6)、`GunSmithTableItem`(6)。

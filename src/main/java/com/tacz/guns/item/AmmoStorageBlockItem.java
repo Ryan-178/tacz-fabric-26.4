@@ -67,7 +67,7 @@ public class AmmoStorageBlockItem extends BlockItem {
             if (!entryTag.contains(STACK_TAG)) {
                 continue;
             }
-            ItemStack entryStack = ItemStack.of(entryTag.getCompound(STACK_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new));
+            ItemStack entryStack = com.tacz.guns.util.ItemStackNbt.load(entryTag.getCompound(STACK_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new));
             long count = entryTag.getLongOr(COUNT_TAG, 0L);
             if (entryStack.isEmpty() || count <= 0) {
                 continue;

@@ -46,4 +46,24 @@ public final class ClientIndexManager {
     public static GunDisplayInstance getOrCreateGunDisplay(Identifier id) {
         return null;
     }
+
+    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientGunIndex>> getAllGunEntries() {
+        return GUN_INDEX.entrySet();
+    }
+
+    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientAmmoIndex>> getAllAmmoEntries() {
+        return AMMO_INDEX.entrySet();
+    }
+
+    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientAttachmentIndex>> getAllAttachmentEntries() {
+        return ATTACHMENT_INDEX.entrySet();
+    }
+
+    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientAttachmentVariantIndex>> getAllAttachmentVariantEntries() {
+        return ATTACHMENT_VARIANT_INDEX.entrySet();
+    }
+
+    public static java.util.Set<java.util.Map.Entry<net.minecraft.resources.Identifier, ClientSlotAdapterIndex>> getAllSlotAdapterEntries() {
+        return SLOT_ADAPTER_INDEX.entrySet();
+    }
 }

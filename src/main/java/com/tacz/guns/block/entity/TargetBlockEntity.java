@@ -21,7 +21,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.entity.SkullBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -38,6 +37,8 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
      */
     private static final int RESET_TIME = 5 * 20;
     private static final String OWNER_TAG = "Owner";
+    private static final String OWNER_NAME_TAG = "OwnerName";
+    private static final String OWNER_UUID_TAG = "OwnerUuid";
     private static final String CUSTOM_NAME_TAG = "CustomName";
     public float rot = 0;
     public float oRot = 0;
@@ -64,20 +65,21 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
 
     public void setOwner(@Nullable GameProfile owner) {
         this.owner = owner;
-        SkullBlockEntity.updateGameprofile(this.owner, gameProfile -> {
-            this.owner = gameProfile;
-            this.refresh();
-        });
+        // 26.4 移除了 SkullBlockEntity#updateGameprofile，皮肤解析改由客户端按名字缓存处理。
+        this.refresh();
     }
 
     @Override
     public void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
         super.loadAdditional(tag);
-        if (tag.contains(OWNER_TAG)) {
-            this.owner = NbtUtils.readGameProfile(tag.getCompound(OWNER_TAG).orElseGet(net.minecraft.nbt.CompoundTag::new));
+        String ownerName = tag.getStringOr(OWNER_NAME_TAG, null);
+        if (ownerName != null) {
+            String ownerUuid = tag.getStringOr(OWNER_UUID_TAG, null);
+            this.owner = new GameProfile(ownerUuid == null ? null : java.util.UUID.fromString(ownerUuid), ownerName);
         }
-        if (tag.contains(CUSTOM_NAME_TAG)) {
-            this.name = Component.Serializer.fromJson(tag.getStringOr(CUSTOM_NAME_TAG, ""));
+        String customName = tag.getStringOr(CUSTOM_NAME_TAG, null);
+        if (customName != null) {
+            this.name = Component.literal(customName);
         }
     }
 
@@ -85,10 +87,13 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
         super.saveAdditional(tag);
         if (owner != null) {
-            tag.put(OWNER_TAG, NbtUtils.writeGameProfile(new CompoundTag(), owner));
+            tag.putString(OWNER_NAME_TAG, owner.getName());
+            if (owner.id() != null) {
+                tag.putString(OWNER_UUID_TAG, owner.id().toString());
+            }
         }
         if (this.name != null) {
-            tag.putString(CUSTOM_NAME_TAG, Component.Serializer.toJson(this.name));
+            tag.putString(CUSTOM_NAME_TAG, this.name.getString());
         }
     }
 
@@ -114,7 +119,10 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
 
     @Override
     public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
-        return saveWithoutMetadata();
+        net.minecraft.world.level.storage.TagValueOutput out =
+                net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        this.saveAdditional(out);
+        return out.buildResult();
     }
 
     public void refresh() {
@@ -125,10 +133,6 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
         }
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 2, 2));
-    }
 
     public void hit(Level level, BlockState state, BlockHitResult hit, boolean isUpperBlock) {
         if (this.level != null && state.getValue(STAND)) {
@@ -145,7 +149,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
             // 当声音大于 1 时，距离为 = 16 * volume
             float volume = OtherConfig.TARGET_SOUND_DISTANCE.get() / 16.0f;
             volume = Math.max(volume, 0);
-            level.playSound(null, blockPos, ModSounds.TARGET_HIT.get(), SoundSource.BLOCKS, volume, this.level().getRandom().nextFloat() * 0.1F + 0.9F);
+            level.playSound(null, blockPos, ModSounds.TARGET_HIT.get(), SoundSource.BLOCKS, volume, this.level.getRandom().nextFloat() * 0.1F + 0.9F);
         }
     }
 }

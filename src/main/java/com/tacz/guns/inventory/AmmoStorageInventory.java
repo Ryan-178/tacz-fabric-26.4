@@ -260,7 +260,7 @@ public class AmmoStorageInventory implements IItemHandler {
                 continue;
             }
             try {
-                ItemStack sample = ItemStack.of(tag.getCompound("Stack"));
+                ItemStack sample = com.tacz.guns.util.ItemStackNbt.load(tag.getCompound("Stack"));
                 long count = tag.getLong("Count");
                 if (sample.isEmpty() || count <= 0 || !validator.test(sample)) {
                     continue;
