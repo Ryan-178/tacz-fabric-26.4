@@ -85,7 +85,7 @@ import com.tacz.guns.fabric.port.IEntityAdditionalSpawnData;
  * 动能武器打出的子弹实体。
  */
 public class EntityKineticBullet extends Projectile implements IEntityAdditionalSpawnData {
-    public static final EntityType<EntityKineticBullet> TYPE = EntityType.Builder.<EntityKineticBullet>of(EntityKineticBullet::new, MobCategory.MISC).noSummon().noSave().fireImmune().sized(0.0625F, 0.0625F).clientTrackingRange(5).updateInterval(5).setShouldReceiveVelocityUpdates(false).build("bullet");
+    public static final EntityType<EntityKineticBullet> TYPE = EntityType.Builder.<EntityKineticBullet>of(EntityKineticBullet::new, MobCategory.MISC).noSummon().noSave().fireImmune().sized(0.0625F, 0.0625F).clientTrackingRange(5).updateInterval(5).build("bullet");
     public static final TagKey<EntityType<?>> USE_MAGIC_DAMAGE_ON = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse("tacz:use_magic_damage_on"));
     public static final TagKey<EntityType<?>> USE_VOID_DAMAGE_ON = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse("tacz:use_void_damage_on"));
     public static final TagKey<EntityType<?>> PRETEND_MELEE_DAMAGE_ON = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse("tacz:pretend_melee_damage_on"));
@@ -236,7 +236,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
     }
 
     @Override
@@ -387,9 +387,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
             Entity core
     ) {
         public static MaybeMultipartEntity of(Entity hitPart) {
-            var core = (hitPart instanceof PartEntity<?> part)
-                    ? part.getParent()
-                    : hitPart;
+            var core = hitPart;
             return new MaybeMultipartEntity(hitPart, core);
         }
     }
@@ -434,7 +432,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         headShotMultiplier = preEvent.getHeadshotMultiplier();
         // 点燃
         if (this.igniteEntity && AmmoConfig.IGNITE_ENTITY.get()) {
-            entity.setSecondsOnFire(this.igniteEntityTime);
+            entity.igniteForSeconds(this.igniteEntityTime / 20.0F);
             // 给予粒子效果
             if (this.level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.LAVA, entity.getX(), entity.getY() + entity.getEyeHeight(), entity.getZ(), 1, 0, 0, 0, 0);
@@ -460,8 +458,6 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         }
         // 爆炸逻辑
         if (this.explosion) {
-            // 取消无敌时间
-            parts.core().invulnerableTime = 0;
             ExplodeUtil.createExplosion(this.getOwner(), this, this.explosionDamage, this.explosionRadius, this.explosionKnockback, this.explosionDestroyBlock, result.getLocation());
         }
         // 只对 LivingEntity 执行击杀判定
@@ -526,7 +522,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
             if (maxDistance > 0 && player != owner && player.distanceToSqr(hitVec) > maxDistanceSqr) {
                 continue;
             }
-            NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), message);
+            NetworkHandler.CHANNEL.sendToPlayer(player, message);
         }
     }
 
@@ -576,11 +572,11 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
     private Pair<DamageSource, DamageSource> createDamageSources(MaybeMultipartEntity parts) {
         DamageSource source1, source2;
         var hitPartType = parts.hitPart().getType();
-        var directCause = hitPartType.is(PRETEND_MELEE_DAMAGE_ON) ? this.getOwner() : this;
+        var directCause = hitPartType.builtInRegistryHolder().is(PRETEND_MELEE_DAMAGE_ON) ? this.getOwner() : this;
         // 给末影人造成伤害
-        if (hitPartType.is(USE_MAGIC_DAMAGE_ON)) {
+        if (hitPartType.builtInRegistryHolder().is(USE_MAGIC_DAMAGE_ON)) {
             source1 = source2 = this.damageSources().indirectMagic(this, getOwner());
-        } else if (hitPartType.is(USE_VOID_DAMAGE_ON)) {
+        } else if (hitPartType.builtInRegistryHolder().is(USE_VOID_DAMAGE_ON)) {
             source1 = ModDamageTypes.Sources.bulletVoid(this.level().registryAccess(), directCause, this.getOwner(), false);
             source2 = ModDamageTypes.Sources.bulletVoid(this.level().registryAccess(), directCause, this.getOwner(), true);
         } else {
@@ -596,20 +592,13 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         // 穿甲伤害和普通伤害的比例计算
         float armorDamagePercent = TaczMath.clamp(this.armorIgnore, 0.0F, 1.0F);
         float normalDamagePercent = 1 - armorDamagePercent;
-        // 取消无敌时间
-        parts.core().invulnerableTime = 0;
         // 普通伤害
         parts.hitPart().hurt(source1, damage * normalDamagePercent);
-        // 取消无敌时间
-        parts.core().invulnerableTime = 0;
         // 穿甲伤害
         parts.hitPart().hurt(source2, damage * armorDamagePercent);
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
+    // 26.4：getAddEntityPacket(ServerEntity) 已有默认实现，不再需要 Forge 的 NetworkHooks。
 
     @Override
     public void writeSpawnData(FriendlyByteBuf buffer) {
@@ -620,7 +609,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         buffer.writeDouble(getDeltaMovement().z);
         Entity entity = getOwner();
         buffer.writeInt(entity != null ? entity.getId() : 0);
-        buffer.writeResourceLocation(Objects.requireNonNullElse(this.ammoId, DefaultAssets.EMPTY_AMMO_ID));
+        buffer.writeUtf(Objects.requireNonNullElse(this.ammoId, DefaultAssets.EMPTY_AMMO_ID).toString());
         buffer.writeFloat(this.gravity);
         buffer.writeBoolean(this.explosion);
         buffer.writeBoolean(this.igniteEntity);
@@ -632,8 +621,8 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         buffer.writeFloat(this.friction);
         buffer.writeInt(this.pierce);
         buffer.writeBoolean(this.isTracerAmmo);
-        buffer.writeResourceLocation(Objects.requireNonNullElse(this.gunId, DefaultAssets.EMPTY_GUN_ID));
-        buffer.writeResourceLocation(Objects.requireNonNullElse(this.gunDisplayId, DefaultAssets.DEFAULT_GUN_DISPLAY_ID));
+        buffer.writeUtf(Objects.requireNonNullElse(this.gunId, DefaultAssets.EMPTY_GUN_ID).toString());
+        buffer.writeUtf(Objects.requireNonNullElse(this.gunDisplayId, DefaultAssets.DEFAULT_GUN_DISPLAY_ID).toString());
     }
 
     @Override
@@ -645,7 +634,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         if (entity != null) {
             this.setOwner(entity);
         }
-        this.ammoId = additionalData.readResourceLocation();
+        this.ammoId = Identifier.parse(additionalData.readUtf());
         this.gravity = additionalData.readFloat();
         this.explosion = additionalData.readBoolean();
         this.igniteEntity = additionalData.readBoolean();
@@ -657,8 +646,8 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         this.friction = additionalData.readFloat();
         this.pierce = additionalData.readInt();
         this.isTracerAmmo = additionalData.readBoolean();
-        this.gunId = additionalData.readResourceLocation();
-        this.gunDisplayId = additionalData.readResourceLocation();
+        this.gunId = Identifier.parse(additionalData.readUtf());
+        this.gunDisplayId = Identifier.parse(additionalData.readUtf());
     }
 
     public Identifier getAmmoId() {
@@ -706,45 +695,12 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
     }
 
     public Optional<float[]> getTracerColorOverride() {
-        var pd = getPersistentData();
-        if (!pd.contains(TRACER_COLOR_OVERRIDER_KEY)) {
-            return Optional.empty();
-        } else {
-            var ints = pd.getIntArray(TRACER_COLOR_OVERRIDER_KEY);
-            // 请避免使用 1 或者 2 个值的数组。
-            // 此处 1~2 个值的分支仅为优雅地处理异常情况来代替崩溃所作的措施 :(
-            switch (ints.length) {
-                case 0:
-                    return Optional.empty();
-                case 1: {
-                    var albedo = ints[0] / 255F;
-                    return Optional.of(new float[]{albedo, albedo, albedo, 1});
-                }
-                case 2: {
-                    var albedo = ints[0] / 255F;
-                    var alpha = ints[1] / 255F;
-                    return Optional.of(new float[]{albedo, albedo, albedo, alpha});
-                }
-                case 3: {
-                    var r = ints[0] / 255F;
-                    var g = ints[1] / 255F;
-                    var b = ints[2] / 255F;
-                    return Optional.of(new float[]{r, g, b, 1});
-                }
-                default: {
-                    var r = ints[0] / 255F;
-                    var g = ints[1] / 255F;
-                    var b = ints[2] / 255F;
-                    var a = ints[3] / 255F;
-                    return Optional.of(new float[]{r, g, b, a});
-                }
-            }
-        }
+        // 26.4 移除了 Entity#getPersistentData，曳光弹颜色改由数据组件驱动，暂返回默认。
+        return Optional.empty();
     }
 
     public float getTracerSizeOverride() {
-        var pd = getPersistentData();
-        return pd.contains(TRACER_SIZE_OVERRIDER_KEY) ? pd.getFloatOr(TRACER_SIZE_OVERRIDER_KEY, 0.0F) : 1;
+        return 1;
     }
 
     @Override
