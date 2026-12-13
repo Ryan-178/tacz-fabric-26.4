@@ -1973,3 +1973,23 @@ NullPointerException: Cannot invoke "PreparableReloadListener.reload(...)" becau
   只做文件名索引（毫秒级），解析仍然惰性。资源重载后重新 `bind` 一次即可。
 - 顺带加了一行原版资源自检日志（`lang=` / `titleBg=`），这样下次再出现「空界面」时，
   一眼就能分清是原版 reload 失败还是 tacz 自己的数据问题。
+
+### 4.41 真凶：往 ImmutableMap 里 put，把客户端 bootstrap 打断了
+
+4.40 之后还是「菜单空、没声音」。这次不是 reload 链的问题，是更早一步：
+
+`BlockEntityRenderers.createEntityRenderers` 的实现是 `ImmutableMap.builder()...build()`，
+**返回的是不可变表**。`MixinBlockEntityRenderers` 在 `@At("RETURN")` 里直接 `renderers.put(...)`，
+抛 `UnsupportedOperationException`。
+
+而这个方法跑在 `BuiltInClientRegistries.bootStrap` 里。26.4 对 bootstrap 的异常是**吞掉**的，
+于是：不崩 → 但 bootstrap 在这一点中断 → 后面的客户端注册表（物品模型、字体相关、音效相关的
+初始化）统统没跑 → 客户端启动后**菜单是空的、完全没有声音、什么都用不了**。
+
+这也解释了为什么前三次崩溃修完之后「能进了但没用」：崩溃没了，问题从「抛异常」变成「静默中断」。
+
+修法：RETURN 时先 `new HashMap<>(original)` 复制，修改完再 `cir.setReturnValue(mutable)`，
+需要 `cancellable = true`。`putRenderer` 返回是否真的改了，没改就不覆盖原表。
+
+教训记一笔：**26.4 里凡是 `@At("RETURN")` 修改返回值的地方，都要先确认原集合可变**。
+`ImmutableMap` / `ImmutableList` 在 Minecraft 里出现频率很高，而 Mixin 的 `setReturnValue` 不会替你复制。
