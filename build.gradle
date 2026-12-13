@@ -23,6 +23,11 @@ repositories {
         url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
         content { includeGroup "fuzs.forgeconfigapiport" }
     }
+    // JEI：26.4 的 Fabric 版在 BlameJared 仓库，用 compileOnly 接（玩家自己装）
+    maven {
+        url = "https://maven.blamejared.com"
+        content { includeGroup "mezz.jei" }
+    }
 }
 
 dependencies {
@@ -44,6 +49,9 @@ dependencies {
     implementation include("com.maydaymemory:mae:1.1.4")
 
     // Forge 里由 Forge 自带，Fabric 环境下需要显式引入（原代码大量使用 @Nullable / @Nonnull）
+    // 配方查看器：只在编译期需要，运行期由玩家自己装 JEI。
+    compileOnly "mezz.jei:jei-26.4-fabric-api:32.3.0.7"
+
     compileOnly "com.google.code.findbugs:jsr305:3.0.2"
     annotationProcessor "com.google.code.findbugs:jsr305:3.0.2"
 }

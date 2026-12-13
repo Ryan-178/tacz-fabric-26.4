@@ -8,7 +8,8 @@
     "MixinItemModels",
     "MixinMenuScreens",
     "MixinLocalPlayerGunOperator",
-    "MixinMinecraftGunInput"
+    "MixinMinecraftGunInput",
+    "client.MixinFirstPersonHandsAndItemsRenderer"
   ],
   "injectors": {
     "defaultRequire": 1

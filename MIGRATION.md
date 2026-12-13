@@ -1666,3 +1666,132 @@ javac 直编（`-Xmaxerrs 100000`）0 错误，`gradle build` 全绿，产物 64
 - **改装台的 3D 渲染**：界面仍只用文字列出槽位与配件名，没画枪模和附件图标。
 - **JEI/REI 兼容**：配方不在原版 `RecipeManager` 里，需单独写插件。
 - **服务端自定义枪包下发**：见 §4.34 二，`GunPackSync` 未移植。
+
+---
+
+## §4.35 收掉剩下三块：枪包同步真实现 / 第一人称 / 改装台 3D / JEI（2026-12-13）
+
+上一轮把「17 个网络消息」清零时，`ServerMessageSyncGunPack` 是降级成格式版本握手的。
+这一轮把它补成真实现，同时把「剩下没做的」三块（第一人称枪模、改装台 3D、JEI）做完。
+
+编译 0 错误、`gradle build` 全绿、服务端 `Done (3.526s)`、工作台 199 条、枪包 70/25/128。
+
+### 一、枪包同步：从握手改回真传
+
+上一轮降级的理由是「默认枪包打进 jar，两端一致」。这个理由只覆盖了一半场景：
+**服主往 `config/tacz/` 丢一个自定义枪包时，不装这个包的玩家应该也能看到那些枪。**
+这正是 1.20.1 那套压缩分片存在的意义，所以这一轮补回来。
+
+基础设施其实早就在仓库里（`resource/network/GunPackSync`、`DataType`、
+`CommonNetworkCache` 262 行含 `fromNetwork`、`CommonDataManager.getNetworkCache()`、
+`CommonAssetsManager.getNetworkCache()`），缺的只是「谁来触发」和「谁来接收」。
+
+**服务端**：`GunPackSyncSender`
+
+- `parts()` 惰性打包：调 `CommonAssetsManager.getInstance().getNetworkCache()` 拿到
+  `Map<DataType, Map<Identifier, String>>`（所有 manager 在 `apply` 时就把原始 JSON 文本存了一份），
+  序列化 → GZIP → 按 256KB 切片。**只打一次，所有玩家复用**。
+- 资源重载（`/reload`）后在复合监听器的 `reload` 末尾调 `invalidate()` 清缓存。
+- `ServerPlayConnectionEvents.JOIN` 里第一件事就是 `sendTo(player)` —— 必须早于实体同步，
+  否则客户端解析枪 id 时本地还没有数据。
+
+**客户端**：`ServerMessageSyncGunPack`
+
+- `GunPackSync.Receiver` 逐片接收：第 0 片重置接收器，收齐最后一片才解压。
+- 解压后反序列化成 `Map<DataType, Map<Identifier, String>>` →
+  `CommonNetworkCache.INSTANCE.fromNetwork(cache)` → `ClientIndexManager.rebuild()`
+  → `ClientDisplayLoader.loadAll()`（显示文件依赖索引，顺序不能反）。
+
+**读取优先级**：`CommonAssetsManager` 的 12 个单条 getter 全部改成「先查网络缓存，
+再查本地内置包」；6 个 `getAllXxx()` 在缓存非空时直接返回缓存。这样「服务端有、客户端没有」
+的枪在客户端也能被 `TimelessAPI` 查到。`getRecipeFilter` 原本硬返回 null，也接到了缓存。
+
+**26.4 的两个坑**
+
+- `CommonAssetsManager.getNetworkCache()` 用 `ImmutableMap.Builder`，某个 manager 没加载
+  时 `getNetworkCache()` 是 null，`put` 会直接 NPE。改成 null 就跳过。
+- `FriendlyByteBuf` 的 `writeMap` 签名变了，编码改成手写「size + 循环」。
+
+### 二、第一人称枪模
+
+26.4 把第一人称整个收进 `FirstPersonHandsAndItemsRenderer.submitHandsWithItems(float, PoseStack,
+SubmitNodeCollector, PlayerRenderState, FirstPersonHandsAndItemsRenderState)`，内部
+`submitArmWithItem` / `submitPlayerArm` / `submitMap` 全是 private。所以只能：
+
+```java
+@Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
+```
+
+HEAD 处判断主手是不是枪，是就 `GunFirstPersonRenderer.submit(...)` 自己画完再 `ci.cancel()`。
+
+`GunFirstPersonRenderer` 做的事：
+
+- 从 `TimelessAPI.getGunDisplay(stack)` 拿显示文件，从 `AnimatedModelCache` 拿已烘焙的骨骼模型。
+- **腰射 / 瞄准两段插值**：`IGunOperator.getSynAimingProgress()` 从 0 到 1，
+  位置从 `(0.62, -0.52, -0.72)` 线性走到 `(0, -0.30, -0.55)`，缩放从 0.40 到 0.30，
+  同时枪身绕 Y 轴 -12°、绕 X 轴 +4°，让瞄具对准屏幕中心。
+- **后坐位移**：`kick(0.022F)` 在每次开火时累加，`tick()` 每帧乘 0.72 衰减，
+  叠加到 Z 轴（向后）和 Y 轴（上跳）上。`LocalPlayerShoot` 里开火后调用，
+  `TaczClient` 的 `END_CLIENT_TICK` 里衰减。
+- 光照用 `0xF000F0`（天光块光都满）—— 26.4 删了 `LightTexture`，拿不到原来的 `pack(15,15)`。
+
+### 三、改装台的 3D 渲染
+
+`GuiGraphicsExtractor` 没有直接的 3D 提交口，但有 `item(ItemStack, int, int)`，
+而枪的物品模型挂的是 `BedrockSpecialRenderer`，所以**画「物品」就等于画 bedrock 枪模**。
+再配合 `graphics.pose()`（`Matrix3x2fStack`，2D 仿射）放大：
+
+```java
+graphics.pose().pushMatrix();
+graphics.pose().translate(previewX, previewY);
+graphics.pose().scale(5.0F, 5.0F);
+graphics.item(gun, -8, -8);
+graphics.pose().popMatrix();
+```
+
+效果是界面中间一把 5 倍大的枪，左侧六个槽位里是已装配件的图标（`graphics.item(installed, ...)`），
+右侧背包配件也带图标，不再只是文字。
+
+### 四、JEI
+
+**先说结论：JEI 有 26.4 的 Fabric 版（32.3.0.7），REI / EMI 都还没有。**
+`maven.blamejared.com` 上 `jei-26.4-fabric` / `jei-26.4-fabric-api` 都在，
+所以 JEI 这块可以做，不是「上游没出」。
+
+实现：
+
+- `build.gradle` 加 `compileOnly "mezz.jei:jei-26.4-fabric-api:32.3.0.7"` + BlameJared 仓库。
+  注意 Loom 1.20.1 **没有 `modCompileOnly` 这个 configuration**（试过，直接
+  `Could not find method modCompileOnly()`），用普通 `compileOnly` 即可。
+- `TaczJeiPlugin`：`IRecipeType.create(tacz:gun_smith_table, GunSmithTableRecipe.class)`，
+  `registerRecipes` 把 `GunSmithTableRecipeManager.getAll()` 整个塞进去（199 条），
+  `registerRecipeCatalysts` 挂工作台方块。
+- `GunSmithTableJeiCategory`：按材料数量算行数，3 列布局，左边材料、右边产物。
+  材料是标签时把标签下所有物品塞进同一格（JEI 自动轮播），数量用 `draw` 覆盖 `xN` 文字。
+- `fabric.mod.json` 加 `"recommends": {"jei": ">=32.3.0"}`；不装 JEI 时这个类不会被加载。
+
+**26.4 的坑**：`BuiltInRegistries.ITEM.getTag(TagKey)` 没了，`Registry` 只剩
+`getTags(): Stream<HolderSet.Named<T>>`，要自己 `filter(named -> named.key().equals(tag))`。
+`Ingredient.of(TagKey)` 也没了（只剩 `of(ItemLike)`）。
+
+### 五、验证
+
+```
+工作台配方已加载: 199 条
+Done (3.526s)
+枪包资源: 已加载 (枪 70 / 弹药 25 / 配件 128)
+```
+
+javac 直编 0 错误，`gradle build` 全绿。
+
+第一人称 Mixin 是客户端侧，没有 GL 环境跑不了真机验证；已用 `javap` 核对注入点签名
+`submitHandsWithItems(float, PoseStack, SubmitNodeCollector, PlayerRenderState, FirstPersonHandsAndItemsRenderState)`
+完全一致，`defaultRequire: 1` 会在注入失败时直接报错而不是静默跳过。
+
+### 六、现在还剩什么
+
+- **服务端自定义枪包的资源文件**：数据（`data/`）已能同步，`assets/` 里的模型/贴图/音效
+  仍要求客户端本地有对应文件。真要「服主丢一个包、玩家什么都不装」，还需要一套
+  「资源包下载 + 客户端挂载」的机制（比数据同步重得多，暂不做）。
+- **REI / EMI**：26.4 没有 Fabric 版，等上游。
+- **改装台的图标位置**：现在是固定坐标，槽位多了会挤，没做自适应布局。

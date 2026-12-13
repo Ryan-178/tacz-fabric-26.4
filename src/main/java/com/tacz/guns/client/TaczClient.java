@@ -47,6 +47,8 @@ public class TaczClient implements ClientModInitializer {
         com.tacz.guns.client.gui.overlay.GunCrosshairOverlay.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            // 第一人称枪模的后坐位移每 tick 衰减一次。
+            com.tacz.guns.client.render.GunFirstPersonRenderer.tick();
             // 先推进动画时间轴，再派发按键：这样本 tick 触发的动作在本 tick 就能看到第一帧。
             com.tacz.guns.client.model.AnimatedModelCache.tickAll();
             if (client.player == null) {

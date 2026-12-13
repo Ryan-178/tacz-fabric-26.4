@@ -53,6 +53,8 @@ public final class SyncedEntityDataEvents {
         // 玩家进服：把自己身上的全部同步数据推一遍（对应 EntityJoinLevelEvent 的玩家分支）
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
+            // 先下发枪包：客户端必须先在本地有数据，后面的实体同步里才解析得出枪 id。
+            com.tacz.guns.resource.network.GunPackSyncSender.sendTo(player);
             DataHolder holder = SyncedEntityData.instance().getDataHolder(player);
             if (holder == null) {
                 return;

@@ -26,5 +26,8 @@
   },
   "mixins": [
     "tacz.mixins.json"
-  ]
+  ],
+  "recommends": {
+    "jei": ">=32.3.0"
+  }
 }

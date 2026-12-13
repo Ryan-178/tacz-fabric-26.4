@@ -108,7 +108,11 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     public Map<DataType, Map<Identifier, String>> getNetworkCache() {
         ImmutableMap.Builder<DataType, Map<Identifier, String>> builder = ImmutableMap.builder();
         for (INetworkCacheReloadListener listener : listeners) {
-            builder.put(listener.getType(), listener.getNetworkCache());
+            // 某些 manager 在数据包缺失时可能没有缓存，跳过而不是抛 NPE。
+            Map<Identifier, String> cache = listener.getNetworkCache();
+            if (cache != null) {
+                builder.put(listener.getType(), cache);
+            }
         }
         return builder.build();
     }
@@ -116,30 +120,55 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     @Nullable
     @Override
     public GunData getGunData(Identifier id) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getGunData(id);
+        if (networked != null) {
+            return networked;
+        }
         return gunData.getData(id);
     }
 
     @Nullable
     @Override
     public AttachmentData getAttachmentData(Identifier id) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAttachmentData(id);
+        if (networked != null) {
+            return networked;
+        }
         return attachmentData.getData(id);
     }
 
     @Nullable
     @Override
     public VariantData getAttachmentVariantData(Identifier id) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAttachmentVariantData(id);
+        if (networked != null) {
+            return networked;
+        }
         return attachmentVariantData.getData(id);
     }
 
     @Nullable
     @Override
     public SlotAdapterData getSlotAdapterData(Identifier id) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getSlotAdapterData(id);
+        if (networked != null) {
+            return networked;
+        }
         return slotAdapterData.getData(id);
     }
 
     @Nullable
     @Override
     public BlockData getBlockData(Identifier id) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getBlockData(id);
+        if (networked != null) {
+            return networked;
+        }
         return blockData.getData(id);
     }
 
@@ -148,55 +177,100 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     @Nullable
     @Override
     public CommonGunIndex getGunIndex(Identifier gunId) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getGunIndex(gunId);
+        if (networked != null) {
+            return networked;
+        }
         return gunIndex.getData(gunId);
     }
 
     @Override
     public Set<Map.Entry<Identifier, CommonGunIndex>> getAllGuns() {
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAllGuns();
+        if (!networked.isEmpty()) {
+            return networked;
+        }
         return gunIndex.getAllData().entrySet();
     }
 
     @Nullable
     @Override
     public CommonAmmoIndex getAmmoIndex(Identifier ammoId) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAmmoIndex(ammoId);
+        if (networked != null) {
+            return networked;
+        }
         return ammoIndex.getData(ammoId);
     }
 
     @Override
     public Set<Map.Entry<Identifier, CommonAmmoIndex>> getAllAmmos() {
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAllAmmos();
+        if (!networked.isEmpty()) {
+            return networked;
+        }
         return ammoIndex.getAllData().entrySet();
     }
 
     @Nullable
     @Override
     public CommonAttachmentIndex getAttachmentIndex(Identifier attachmentId) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAttachmentIndex(attachmentId);
+        if (networked != null) {
+            return networked;
+        }
         return attachmentIndex.getData(attachmentId);
     }
 
     @Nullable
     @Override
     public CommonAttachmentVariantIndex getAttachmentVariantIndex(Identifier variantId) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAttachmentVariantIndex(variantId);
+        if (networked != null) {
+            return networked;
+        }
         return attachmentVariantIndex.getData(variantId);
     }
 
     @Nullable
     @Override
     public CommonSlotAdapterIndex getSlotAdapterIndex(Identifier adapterId) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getSlotAdapterIndex(adapterId);
+        if (networked != null) {
+            return networked;
+        }
         return slotAdapterIndex.getData(adapterId);
     }
 
     @Override
     public Set<Map.Entry<Identifier, CommonAttachmentIndex>> getAllAttachments() {
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAllAttachments();
+        if (!networked.isEmpty()) {
+            return networked;
+        }
         return attachmentIndex.getAllData().entrySet();
     }
 
     @Override
     public Set<Map.Entry<Identifier, CommonAttachmentVariantIndex>> getAllAttachmentVariants() {
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAllAttachmentVariants();
+        if (!networked.isEmpty()) {
+            return networked;
+        }
         return attachmentVariantIndex.getAllData().entrySet();
     }
 
     @Override
     public Set<Map.Entry<Identifier, CommonSlotAdapterIndex>> getAllSlotAdapters() {
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAllSlotAdapters();
+        if (!networked.isEmpty()) {
+            return networked;
+        }
         return slotAdapterIndex.getAllData().entrySet();
     }
 
@@ -208,11 +282,20 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     @Nullable
     @Override
     public CommonBlockIndex getBlockIndex(Identifier blockId) {
+        // 客户端收到服务端枪包后，网络缓存优先于本地内置资源包。
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getBlockIndex(blockId);
+        if (networked != null) {
+            return networked;
+        }
         return blockIndex.getData(blockId);
     }
 
     @Override
     public Set<Map.Entry<Identifier, CommonBlockIndex>> getAllBlocks() {
+        var networked = com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getAllBlocks();
+        if (!networked.isEmpty()) {
+            return networked;
+        }
         return blockIndex.getAllData().entrySet();
     }
 
@@ -305,6 +388,8 @@ public class CommonAssetsManager implements ICommonResourceProvider {
                     for (net.minecraft.server.packs.resources.PreparableReloadListener listener : collected) {
                         listener.reload(sharedState, Runnable::run, serialBarrier, Runnable::run).join();
                     }
+                    // 数据换了，之前打包好的枪包分片作废。
+                    com.tacz.guns.resource.network.GunPackSyncSender.invalidate();
                     return java.util.concurrent.CompletableFuture.<Void>completedFuture(null);
                 });
             }
@@ -331,7 +416,7 @@ public class CommonAssetsManager implements ICommonResourceProvider {
 
     @Override
     public com.tacz.guns.resource.filter.RecipeFilter getRecipeFilter(net.minecraft.resources.Identifier id) {
-        // 配方过滤属于合成系统（M6），当前阶段返回 null 表示不过滤。
-        return null;
+        // 本地没有配方过滤器数据源，客户端只可能从服务端同步拿到。
+        return com.tacz.guns.resource.network.CommonNetworkCache.INSTANCE.getRecipeFilter(id);
     }
 }

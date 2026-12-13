@@ -137,6 +137,16 @@ public class GunRefitScreen extends Screen {
         double mouseX = graphics.mouseX();
         double mouseY = graphics.mouseY();
 
+        // 中间：手持枪的放大图标。物品绘制会走 ItemModel -> BedrockSpecialRenderer，
+        // 所以这里放大 5 倍画出来的就是那把枪的 bedrock 模型，而不是一个通用占位图标。
+        int previewX = this.left + 60;
+        int previewY = this.top + 60;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(previewX, previewY);
+        graphics.pose().scale(5.0F, 5.0F);
+        graphics.item(gun, -8, -8);
+        graphics.pose().popMatrix();
+
         for (int i = 0; i < slotBoxes.size(); i++) {
             int[] box = slotBoxes.get(i);
             int invIndex = slotInventoryIndexes.get(i);
@@ -145,15 +155,19 @@ public class GunRefitScreen extends Screen {
             graphics.fill(box[0], box[1], box[0] + box[2], box[1] + box[3],
                     hovered ? COLOR_SLOT_HOVER : COLOR_SLOT);
             if (invIndex < 0) {
-                // 槽位：显示已装的配件名
+                // 槽位：画已装配件图标，右侧写名字
                 AttachmentType type = TYPES[-1 - invIndex];
                 ItemStack installed = iGun.getAttachment(gun, type);
+                if (!installed.isEmpty()) {
+                    graphics.item(installed, box[0] + 2, box[1] + 2);
+                }
                 String label = type.name().toLowerCase() + ": "
                         + (installed.isEmpty() ? "-" : installed.getHoverName().getString());
                 graphics.text(font, label, box[0] + box[2] + 6, box[1] + 4,
                         installed.isEmpty() ? COLOR_DIM : COLOR_TEXT, false);
             } else if (this.minecraft.player != null) {
                 ItemStack stack = this.minecraft.player.getInventory().getItem(invIndex);
+                graphics.item(stack, box[0] + 2, box[1] + 2);
                 graphics.text(font, stack.getHoverName(), box[0] + box[2] + 6, box[1] + 4, COLOR_TEXT, false);
             }
         }
