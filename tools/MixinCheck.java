@@ -52,6 +52,27 @@ public class MixinCheck {
                     checked++;
                     if (!names.contains(method.method)) {
                         problems.add(node.name + "." + method.host + " -> " + target + " 没有方法 " + method.method);
+                        continue;
+                    }
+                    String shape = checkSignature(targetNode, method);
+                    if (shape != null) {
+                        problems.add(node.name + "." + method.host + " -> " + target + "." + method.method + " " + shape);
+                    }
+                }
+                // 同名同描述符的私有方法会被 Mixin 当成 overwrite，visibility 冲突时直接崩。
+                Map<String, Integer> targetAccess = new HashMap<>();
+                for (MethodNode m : targetNode.methods) {
+                    targetAccess.put(m.name + m.desc, m.access);
+                }
+                for (MethodNode m : node.methods) {
+                    if (isAnnotated(m)) continue;
+                    if (m.name.startsWith("tacz$") || m.name.equals("<init>") || m.name.equals("<clinit>")) continue;
+                    Integer access = targetAccess.get(m.name + m.desc);
+                    if (access == null) continue;
+                    boolean targetPublic = (access & Opcodes.ACC_PUBLIC) != 0;
+                    boolean mixinPublic = (m.access & Opcodes.ACC_PUBLIC) != 0;
+                    if (targetPublic && !mixinPublic) {
+                        problems.add(node.name + "." + m.name + " -> 与 " + target + " 的 public 方法同名同签名（会被当成 overwrite）");
                     }
                 }
             }
@@ -65,7 +86,7 @@ public class MixinCheck {
         }
     }
 
-    record ProcessedMixin(String host, String method) {}
+    record ProcessedMixin(String host, String method, String desc, int access) {}
 
     private static List<ProcessedMixin> injectedMethods(ClassNode node) {
         List<ProcessedMixin> out = new ArrayList<>();
@@ -80,14 +101,76 @@ public class MixinCheck {
                 for (int i = 0; i < a.values.size(); i += 2) {
                     if (!"method".equals(a.values.get(i))) continue;
                     Object v = a.values.get(i + 1);
-                    if (v instanceof String s) out.add(new ProcessedMixin(m.name, s.split("\\(")[0]));
-                    else if (v instanceof List<?> list) {
-                        for (Object o : list) if (o instanceof String s) out.add(new ProcessedMixin(m.name, s.split("\\(")[0]));
+                    if (v instanceof String s) {
+                        out.add(new ProcessedMixin(m.name, s.split("\\(")[0], m.desc, m.access));
+                    } else if (v instanceof List<?> list) {
+                        for (Object o : list) {
+                            if (o instanceof String s) {
+                                out.add(new ProcessedMixin(m.name, s.split("\\(")[0], m.desc, m.access));
+                            }
+                        }
                     }
                 }
             }
         }
         return out;
+    }
+
+    /**
+     * 校验注入方法的参数形状：去掉末尾的 CallbackInfo / CallbackInfoReturnable 后
+     * 必须与目标类某个同名重载的参数列表一致，且 static 属性一致。
+     */
+    private static String checkSignature(ClassNode target, ProcessedMixin mixin) {
+        List<String> mixinArgs = new ArrayList<>();
+        for (Type t : Type.getArgumentTypes(mixin.desc)) mixinArgs.add(t.getDescriptor());
+        boolean hasCallback = false;
+        String callback = null;
+        if (!mixinArgs.isEmpty()) {
+            String last = mixinArgs.get(mixinArgs.size() - 1);
+            if (last.startsWith("Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo")) {
+                hasCallback = true;
+                callback = last;
+                mixinArgs.remove(mixinArgs.size() - 1);
+            }
+        }
+        if (!hasCallback) return null;
+        boolean mixinStatic = (mixin.access & Opcodes.ACC_STATIC) != 0;
+        boolean wantReturnable = callback.contains("CallbackInfoReturnable");
+        for (MethodNode m : target.methods) {
+            if (!m.name.equals(mixin.method)) continue;
+            List<String> args = new ArrayList<>();
+            for (Type t : Type.getArgumentTypes(m.desc)) args.add(t.getDescriptor());
+            if (!args.equals(mixinArgs)) continue;
+            boolean targetStatic = (m.access & Opcodes.ACC_STATIC) != 0;
+            if (targetStatic != mixinStatic) {
+                return "static 属性不一致（目标 " + (targetStatic ? "static" : "实例") + "）";
+            }
+            Type ret = Type.getReturnType(m.desc);
+            if (wantReturnable && ret.getSort() == Type.VOID) {
+                return "目标返回 void，但注入了 CallbackInfoReturnable";
+            }
+            if (!wantReturnable && ret.getSort() != Type.VOID) {
+                return "目标返回 " + ret + "，应注入 CallbackInfoReturnable";
+            }
+            return null;
+        }
+        return "参数列表不匹配（注入 " + mixinArgs + "）";
+    }
+
+    private static boolean isAnnotated(MethodNode m) {
+        if (m.invisibleAnnotations != null) {
+            for (AnnotationNode a : m.invisibleAnnotations) {
+                if (a.desc.startsWith("Lorg/spongepowered/asm/mixin/")
+                        || a.desc.startsWith("Lcom/llamalad7/mixinextras/")) return true;
+            }
+        }
+        if (m.visibleAnnotations != null) {
+            for (AnnotationNode a : m.visibleAnnotations) {
+                if (a.desc.startsWith("Lorg/spongepowered/asm/mixin/")
+                        || a.desc.startsWith("Lcom/llamalad7/mixinextras/")) return true;
+            }
+        }
+        return false;
     }
 
     private static ClassNode readFromJar(Path jar, String internalName) throws Exception {

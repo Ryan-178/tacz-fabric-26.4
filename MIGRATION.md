@@ -1838,3 +1838,44 @@ json 里却写成了不带前缀的裸类名：
 注意两个实现细节：`@Inject` 的 retention 是 CLASS，注解在 `invisibleAnnotations`，
 但 `@WrapOperation`（MixinExtras）在 `visibleAnnotations`，两处都要读；
 `AnnotationNode.values` 是平铺的 `[key, value, key, value]`，不能按对象遍历。
+
+---
+
+## §4.37 第二个客户端启动崩溃：Mixin 覆写可见性冲突（2026-12-13）
+
+修完 §4.36 的类路径问题后，客户端再启动报：
+
+```
+InvalidMixinException: Mixin [tacz.mixins.json:MixinMenuScreens] FAILED during APPLY
+Caused by: PRIVATE overwrite method register in tacz.mixins.json:MixinMenuScreens
+           cannot reduce visibiliy of PUBLIC target method
+```
+
+**根因**：`MixinMenuScreens` 里有个私有工具方法叫 `register(...)`，签名恰好是
+`(WritableRegistry, MenuType, ScreenConstructor)` —— 和 `MenuScreens.register` 同名同描述符。
+Mixin 的规则是「mixin 类里与目标类同名同描述符的方法视为 overwrite」，而目标是 `public`、
+本地是 `private`，于是报「不能降低可见性」。改名为 `tacz$register` 即可。
+
+**这类 bug 的通用形态**：mixin 类里只要有一个辅助方法不幸和目标的 public 方法同名同签名，
+就会在 APPLY 阶段炸，而且只在客户端/对应类第一次加载时才会触发。
+
+**校验器补了两条规则**（`tools/MixinCheck.java`）：
+
+1. **覆写冲突**：mixin 类里没有 Mixin 注解的方法，若目标类存在同名同描述符且为 `public`，
+   而 mixin 这边不是 `public` → 报错。
+2. **注入口参数形状**：对每个 `@Inject` / `@WrapOperation`，把 mixin 方法参数去掉末尾的
+   `CallbackInfo` / `CallbackInfoReturnable` 后，必须与目标类某个同名重载的参数列表完全一致；
+   同时校验 `static` 属性一致、返回值与 `CallbackInfo`/`CallbackInfoReturnable` 的选择一致
+   （目标返回 `void` 只能配 `CallbackInfo`，否则必须配 `CallbackInfoReturnable`）。
+
+现在输出：
+
+```
+已校验注入点: 10
+全部通过
+```
+
+这 10 个点覆盖了全部 8 个 `method=` 目标（`aiStep`、`bootstrap`×2、`continueAttack`、
+`createEntityRenderers`、`respawn`、`startAttack`、`submitHandsWithItems`、`tick`×2）。
+
+服务端复验：`Done (3.413s)`、工作台 199 条、枪包 70/25/128。
