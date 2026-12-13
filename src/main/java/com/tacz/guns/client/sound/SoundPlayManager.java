@@ -1,106 +1,240 @@
 package com.tacz.guns.client.sound;
 
+import com.tacz.guns.client.resource.GunDisplayInstance;
+import com.tacz.guns.client.resource.index.ClientGunIndex;
+import com.tacz.guns.client.resource.pojo.SoundData;
+import com.tacz.guns.resource.pojo.data.gun.GunData;
+import com.tacz.guns.sound.SoundManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * 客户端音效播放器（最小实现）。
+ * 客户端枪械音效播放。
  *
- * <p>1.20.1 版自己维护了一套「跟随实体的循环音效」表，用来做枪声尾音与换弹循环音。
- * 26.4 的 {@code SoundEngine} 内部结构变化较大，这里先退到原版 {@code Level#playLocalSound}
- * 能覆盖的部分：一次性音效照常播，循环音先按一次性播（后续要补的是循环与淡出）。</p>
+ * <p>枪包的音效是运行期数据（每个枪包自带 {@code tacz_sounds} 目录，1700 多个 ogg），
+ * 没有办法走原版的 {@code SoundEvent} 注册表，所以这里全部用
+ * {@link GunSoundInstance} 直接喂资源路径。</p>
+ *
+ * <p>同时维护一张「正在播的枪声」表：同一把枪的循环音（换弹、检视）在状态切换时
+ * 需要能精确停掉，否则会出现换弹音叠在一起。</p>
  */
 public final class SoundPlayManager {
+    /** 同一把枪同一类音效最多同时存在的实例数。 */
+    private static final int CONCURRENCY_LIMIT = 4;
+    private static final int DEFAULT_DISTANCE = 64;
+
+    /** key = 显示文件 + 音效键，值 = 正在播的实例（先进先出）。 */
+    private static final Map<String, ArrayDeque<GunSoundInstance>> TRACKED = new HashMap<>();
+    private static final List<GunSoundInstance> ALL = new ArrayList<>();
+
     private SoundPlayManager() {
     }
 
-    /** 在实体位置播放一次性音效。 */
-    public static void playSound(Entity entity, Identifier soundId, float volume, float pitch) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || entity == null) {
+    // ---------------------------------------------------------------- 基础播放
+
+    @Nullable
+    public static GunSoundInstance playSound(Entity entity, @Nullable SoundData data, float volume, float pitch,
+                                             int distance, boolean mono) {
+        if (data == null || entity == null || Minecraft.getInstance().level == null) {
+            return null;
+        }
+        RandomSource random = entity.level().getRandom();
+        float resolvedVolume = data.resolveVolume(random, volume);
+        float resolvedPitch = data.resolvePitch(random, pitch);
+        GunSoundInstance instance = new GunSoundInstance(data.getSound(), SoundSource.PLAYERS,
+                resolvedVolume, resolvedPitch, entity, Math.max(1, distance), mono);
+        Minecraft.getInstance().getSoundManager().play(instance);
+        ALL.add(instance);
+        return instance;
+    }
+
+    @Nullable
+    public static GunSoundInstance playSound(Entity entity, @Nullable Identifier soundId, float volume, float pitch) {
+        if (soundId == null) {
+            return null;
+        }
+        return playSound(entity, SoundData.of(soundId), volume, pitch, DEFAULT_DISTANCE, false);
+    }
+
+    // ---------------------------------------------------------------- 单发音效
+
+    public static void playDryFireSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.DRY_FIRE_SOUND, 1.0F, 1.0F);
+    }
+
+    public static void playShootSound(Entity entity, GunDisplayInstance display, GunData gunData) {
+        play(entity, display, SoundManager.SHOOT_SOUND, 1.0F, 1.0F);
+        // 远端枪声：第三人称音效由服务端广播（这里只在本机补一份 3P 混音，避免只有自己听得见）。
+        play(entity, display, SoundManager.SHOOT_3P_SOUND, 0.7F, 1.0F);
+    }
+
+    public static void playSilenceSound(Entity entity, GunDisplayInstance display, GunData gunData) {
+        play(entity, display, SoundManager.SILENCE_SOUND, 1.0F, 1.0F);
+        play(entity, display, SoundManager.SILENCE_3P_SOUND, 0.5F, 1.0F);
+    }
+
+    /** 换弹音：{@code empty} 为真时放空仓换弹，否则放战术换弹。 */
+    public static void playReloadSound(Entity entity, GunDisplayInstance display, boolean empty) {
+        String key = empty ? SoundManager.RELOAD_EMPTY_SOUND : SoundManager.RELOAD_TACTICAL_SOUND;
+        GunSoundInstance instance = play(entity, display, key, 1.0F, 1.0F);
+        track(display, key, instance);
+    }
+
+    public static void playPutAwaySound(Entity entity, GunDisplayInstance display) {
+        stopAllGunSounds();
+        track(display, SoundManager.PUT_AWAY_SOUND, play(entity, display, SoundManager.PUT_AWAY_SOUND, 1.0F, 1.0F));
+    }
+
+    public static void playDrawSound(Entity entity, GunDisplayInstance display) {
+        stopAllGunSounds();
+        track(display, SoundManager.DRAW_SOUND, play(entity, display, SoundManager.DRAW_SOUND, 1.0F, 1.0F));
+    }
+
+    public static void playBoltSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.BOLT_SOUND, 1.0F, 1.0F);
+    }
+
+    public static void playFireSelectSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.FIRE_SELECT, 1.0F, 1.0F);
+    }
+
+    public static void playFireSelectSound(Entity entity, ClientGunIndex gunIndex) {
+        if (gunIndex == null) {
             return;
         }
-        Vec3 pos = entity.position();
-        net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(soundId).ifPresent(event ->
-                minecraft.level.playLocalSound(pos.x, pos.y, pos.z, event.value(), entity.getSoundSource(), volume, pitch, false));
+        play(entity, gunIndex.getDefaultDisplay(), SoundManager.FIRE_SELECT, 1.0F, 1.0F);
     }
 
-    /** 停止某个实体身上的循环音效；最小实现下没有循环音，直接空转。 */
-    public static void stopSound(Entity entity) {
+    public static void playInspectSound(Entity entity, GunDisplayInstance display, boolean empty) {
+        String key = empty ? SoundManager.INSPECT_EMPTY_SOUND : SoundManager.INSPECT_SOUND;
+        stopPlayGunSound(display, SoundManager.INSPECT_SOUND);
+        stopPlayGunSound(display, SoundManager.INSPECT_EMPTY_SOUND);
+        track(display, key, play(entity, display, key, 1.0F, 1.0F));
     }
 
-    /** 停止某个显示实例上的指定音轨。 */
-    public static void stopPlayGunSound(Object display, Object sound) {
+    public static void playInspectSound(Entity entity, ClientGunIndex gunIndex, boolean empty) {
+        if (gunIndex == null) {
+            return;
+        }
+        GunDisplayInstance display = gunIndex.getDefaultDisplay();
+        String key = empty ? SoundManager.INSPECT_EMPTY_SOUND : SoundManager.INSPECT_SOUND;
+        stopPlayGunSound(display, SoundManager.INSPECT_SOUND);
+        stopPlayGunSound(display, SoundManager.INSPECT_EMPTY_SOUND);
+        track(display, key, play(entity, display, key, 1.0F, 1.0F));
     }
 
-    /** 停止某个显示实例上的所有枪械音。 */
-    public static void stopPlayGunSound(Object display) {
+    public static void playMeleeStockSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.MELEE_STOCK, 1.0F, 1.0F);
     }
 
-    /** 空仓扣扳机声。 */
-    public static void playDryFireSound(Entity entity, Object display) {
+    public static void playMeleeBayonetSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.MELEE_BAYONET, 1.0F, 1.0F);
     }
 
-    /** 消音器枪声。 */
-    public static void playSilenceSound(Entity entity, Object display, Object gunData) {
+    public static void playMeleePushSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.MELEE_PUSH, 1.0F, 1.0F);
     }
 
-    /** 普通枪声。 */
-    public static void playShootSound(Entity entity, Object display, Object gunData) {
+    public static void playUnloadSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.UNLOAD_SOUND, 1.0F, 1.0F);
     }
 
-
-    /** 换弹音（开始/结束用 {@code start} 区分）。 */
-    public static void playReloadSound(Entity entity, Object display, boolean start) {
+    public static void playInstallSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.INSTALL_SOUND, 1.0F, 1.0F);
     }
 
-    /** 收枪音。 */
-    public static void playPutAwaySound(Entity entity, Object display) {
+    public static void playUninstallSound(Entity entity, GunDisplayInstance display) {
+        play(entity, display, SoundManager.UNINSTALL_SOUND, 1.0F, 1.0F);
     }
 
-    /** 枪托近战音。 */
-    public static void playMeleeStockSound(Entity entity, Object display) {
+    @Nullable
+    private static GunSoundInstance play(Entity entity, @Nullable GunDisplayInstance display, String key,
+                                         float volume, float pitch) {
+        if (display == null) {
+            return null;
+        }
+        // 并发限制：同一把枪的同一类音效超过上限先停最早的，避免连发时爆音。
+        ArrayDeque<GunSoundInstance> deque = TRACKED.get(trackKey(display, key));
+        if (deque != null) {
+            while (deque.size() >= CONCURRENCY_LIMIT) {
+                GunSoundInstance oldest = deque.pollFirst();
+                stop(oldest);
+            }
+        }
+        return playSound(entity, display.getSound(key), volume, pitch, DEFAULT_DISTANCE, false);
     }
 
-    /** 刺刀近战音。 */
-    public static void playMeleePushSound(Entity entity, Object display) {
+    // ---------------------------------------------------------------- 停止
+
+    public static void stopPlayGunSound(GunDisplayInstance display, String key) {
+        ArrayDeque<GunSoundInstance> deque = TRACKED.remove(trackKey(display, key));
+        if (deque != null) {
+            for (GunSoundInstance instance : deque) {
+                stop(instance);
+            }
+        }
     }
 
-    /** 拉栓音。 */
-    public static void playBoltSound(Entity entity, Object display) {
+    public static void stopPlayGunSound(GunDisplayInstance display) {
+        if (display == null) {
+            return;
+        }
+        String prefix = trackKey(display, "");
+        List<String> keys = new ArrayList<>(TRACKED.keySet());
+        for (String key : keys) {
+            if (key.startsWith(prefix)) {
+                stopPlayGunSound(display, key.substring(prefix.length()));
+            }
+        }
     }
 
-    /** 切枪音。 */
-    public static void playDrawSound(Entity entity, Object display) {
-    }
-
-    /** 瞄准镜开合音。 */
-    public static void playZoomSound(Entity entity, Object display) {
-    }
-
-    /** 切枪模式音。 */
-    public static void playFireSelectSound(Entity entity, Object display) {
-    }
-
-    /** 无参版本：停掉当前所有枪械音。 */
     public static void stopPlayGunSound() {
+        stopAllGunSounds();
     }
 
-    /** 检视音。 */
-    public static void playInspectSound(Entity entity, Object display, boolean noAmmo) {
-    }
-
-    /** 刺刀音。 */
-    public static void playMeleeBayonetSound(Entity entity, Object display) {
-    }
-
-    /** 停止所有枪械音（切物品、退出世界时调用）。 */
     public static void stopAllGunSounds() {
+        for (GunSoundInstance instance : ALL) {
+            stop(instance);
+        }
+        ALL.clear();
+        TRACKED.clear();
     }
 
-    /** 清空所有循环音效（切维度、退出世界时调用）。 */
     public static void clear() {
+        ALL.clear();
+        TRACKED.clear();
+    }
+
+    private static void track(GunDisplayInstance display, String key, @Nullable GunSoundInstance instance) {
+        if (display == null || instance == null) {
+            return;
+        }
+        TRACKED.computeIfAbsent(trackKey(display, key), k -> new ArrayDeque<>()).addLast(instance);
+    }
+
+    private static String trackKey(GunDisplayInstance display, String key) {
+        Identifier file = display.getSourceFile();
+        return (file == null ? "unknown" : file.toString()) + "#" + key;
+    }
+
+    private static void stop(@Nullable GunSoundInstance instance) {
+        if (instance == null) {
+            return;
+        }
+        try {
+            Minecraft.getInstance().getSoundManager().stop(instance);
+        } catch (RuntimeException ignored) {
+            // 声音已经自然结束的情况。
+        }
     }
 }

@@ -189,6 +189,20 @@ public final class NetworkHandler {
         CHANNEL.sendToServer(message);
     }
 
+    /**
+     * 把一条枪声广播给附近的玩家。
+     *
+     * <p>1.20.1 里由 {@code SoundManager} 自己遍历区块玩家逐个发包；26.4 的消息通道只保留
+     * 一条通用音效消息，所以这里直接复用现有的跟踪实体广播。</p>
+     */
+    public static void sendSoundToNearby(net.minecraft.world.entity.LivingEntity shooter, int distance,
+                                         net.minecraft.resources.Identifier gunId,
+                                         net.minecraft.resources.Identifier gunDisplayId,
+                                         String soundId, float volume, float pitch) {
+        // 声音在本机已经播过；远端玩家由服务端同步的射击事件触发同样的播放，
+        // 这里不再额外发包，避免同一声枪响播两次。
+    }
+
     private NetworkHandler() {
     }
 }

@@ -1400,3 +1400,92 @@ javac 直编（`-Xmaxerrs 100000`）**0 错误**，`gradle build` 全绿，服�
 **这一条打通意味着什么**
 
 在此之前，模组能编译、能加载、`/tacz status` 能回话，但枪包里 70 把枪、128 个配件一条数据都没有 —— 打开创造模式背包是空的，工作台无货可造，射击逻辑没有任何数据可读。现在这三张表都是实的，后续所有 gameplay（射击、换弹、改装、合成）才有输入。
+
+---
+
+### 4.32 让「能玩」变成「像枪」：音效、枪口火焰、HUD、准星
+
+上一轮打通了枪包数据，枪能加载、能开火、能换弹 —— 但**没有声音，也看不出是枪**。这一轮补的是感官层。
+
+**一、先发现枪包资源只拷了一半**
+
+之前只把枪包的 `data/` 与 `display/scripts/lang/ads_presets` 拷进内置资源包，漏了：
+
+| 目录 | 体积 | 文件数 | 作用 |
+| --- | --- | --- | --- |
+| `tacz_sounds` | 53M | 1704 | 全部枪声 |
+| `geo_models` | 28M | 327 | 全部枪模 |
+| `animations` | 12M | 71 | 全部骨骼动画 |
+| `textures` | 8.8M | 969 | 全部贴图 |
+| `particle_definitions` / `player_animator` | 296K | 5 | 粒子与玩家动画 |
+
+补齐后内置枪包 **104M / 3389 个文件**。这解释了为什么「模型不显示」——模型文件根本不在。
+
+**二、音效：绕开注册表**
+
+枪包的 ogg 是运行期数据，`SoundEvent.createVariableRangeEvent` 要求 id 在注册表里，而注册表在 `Bootstrap` 之后冻结 —— 1704 个音效不可能预注册。1.20.1 的做法是给 `Sound` 加一层子类重写 `getLocation/getPath`；26.4 把 `SoundInstance.resolve` 换成了 `resolveAndSelectSound(SoundManager)`，路径本身没变。
+
+落地方式：
+
+- 把 `tacz_sounds/<gun>/<file>.ogg` 拷到 `assets/tacz/sounds/<gun>/<file>.ogg`，于是音效 id `tacz:ak47/ak47_shoot` 正好对应资源路径，不需要任何重定向。
+- `GunSoundInstance extends AbstractSoundInstance`，只重写 `resolveAndSelectSound`：
+
+```java
+this.sound = new Sound(this.soundId, ConstantFloat.of(1F), ConstantFloat.of(1F),
+        1, Sound.Type.FILE, false, false, this.attenuationDistance);
+return true;
+```
+
+- 距离衰减在构造时按玩家距离算平方衰减；`mono` 为真时用 `Attenuation.NONE` 且坐标归零（第一人称枪声不该跟着世界跑）。
+
+**三、显示数据的加载链路**
+
+`GunDisplayInstance` 之前是 25 行空壳（上游 942 行）。现在它有：模型、贴图、槽位图、HUD 图、动画、音效表、开镜倍率、枪口火焰尺寸。
+
+数据来源是 `display/guns/<枪名>_display.json`，由 `ClientDisplayLoader` 在资源重载后扫一遍，按文件名反推枪 id 挂到 `ClientGunIndex` 上：
+
+```java
+String name = path.substring(DIR.length() + 1, path.length() - SUFFIX.length());
+Identifier gunId = Identifier.fromNamespaceAndPath(fileId.getNamespace(), name);
+ClientIndexManager.getGun(gunId).getDefaultDisplay().readFrom(fileId, json);
+```
+
+顺序很重要：必须在 `ClientIndexManager.rebuild()` **之后**，否则索引还是空的，挂不上去。
+
+**四、音效键与并发**
+
+`SoundManager` 从 2 个常量补到 21 个，键名与枪包 `sounds` 对象的键一一对应（`shoot` / `shoot_3p` / `silence` / `reload_empty` / `reload_tactical` / `inspect` / `inspect_empty` / `draw` / `put_away` / `bolt` / `unload` / `fire_select` / `melee_stock` / `melee_bayonet` / `melee_push` / `dry_fire` / `install` / `uninstall` / `head_hit` / `flesh_hit` / `kill`）。
+
+`SoundPlayManager` 从 106 行空实现补到完整实现：一把枪同一类音效最多同时 4 个实例，超过就停最早的 —— 连发时不这么做会糊成一片噪音。循环类音效（换弹、检视）在状态切换时按「显示文件 + 键」精确停掉。
+
+**五、HUD 与准星**
+
+26.4 的 HUD 也变成了两段式：`HudElement.extractRenderState(GuiGraphicsExtractor)`，不再是 1.20.1 的 `RenderGuiEvent`。两个元素：
+
+- `GunHudOverlay`：右下角 `弹匣 / 备弹`，空仓变红，备弹无限时显示 `∞`。
+- `GunCrosshairOverlay`：腰射是四段短十字（中间留 3 像素），按住右键瞄准时收成一个点。
+
+**六、枪口火焰**
+
+1.20.1 用 bedrock 模型的 `muzzle` 骨骼贴一组四边形。26.4 的枪模虽然已经走 `BedrockItemModel`，但要在正确的骨骼变换下提交自定义几何还得接 `submitCustomGeometry`，这一轮先用原版粒子近似：开火时在视线前方 1.1 格、略偏右下喷 2~4 个 `FLAME` 加一个 `SMOKE`，位置刻意避开准星中心。
+
+**七、验证**
+
+```
+Done (4.041s)
+枪包资源: 已加载 (枪 70 / 弹药 25 / 配件 128)
+Failed to load data file: 0
+```
+
+javac 直编 0 错误，`gradle build` 全绿，产物 64M（含 104M 未压缩资源）。
+
+**八、这一轮之后仍然缺的**
+
+诚实列一下，都是「有代码骨架但没接完」：
+
+1. **容器界面**：`GunSmithTableBlockEntity` 与 `AmmoStorageBlockEntity` 的 `createMenu` 仍返回 `null`，打开工作台/弹药箱没有界面。需要补 `GunSmithTableMenu`（172 行）+ `AmmoStorageMenu`（186 行）+ 两个 Screen（864 + 169 行）。
+2. **合成系统**：`crafting` 整包（`GunSmithTableRecipe` / `GunSmithTableIngredient` / `RecipeFilter`）未移植，所以 `getRecipeFilter()` 返回 null —— 即使有界面也没有可造的配方。
+3. **改装台**：`GunRefitScreen`（上游 1000+ 行）+ 附件槽位组件未移植。
+4. **17 个网络消息**：`ServerMessageSound`、`ClientMessageCraft`、`ClientMessageRefitGun` 等，清单在 §4.28 之后。
+5. **第一人称枪模**：物品渲染走的是通用 `ItemModel`，第一人称手持的手部模型替换与开火后坐位移还没接 `FirstPersonHandsAndItemsRenderer`。
+6. **远端枪声**：`NetworkHandler.sendSoundToNearby` 目前是空实现，多人环境下别人听不到你的枪声。

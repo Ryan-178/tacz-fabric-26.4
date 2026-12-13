@@ -36,8 +36,14 @@ public class TaczClient implements ClientModInitializer {
                 // 模型实例持有已烘焙的骨骼树，重载后必须丢弃，否则会继续用旧资源。
                 com.tacz.guns.client.model.AnimatedModelCache.clear();
                 ClientIndexManager.rebuild();
+                // 显示数据（模型/贴图/音效表）挂在索引上，必须在索引重建之后。
+                com.tacz.guns.client.resource.ClientDisplayLoader.loadAll();
             }
         });
+
+        // HUD：手持枪械时的弹药显示。
+        com.tacz.guns.client.gui.overlay.GunHudOverlay.register();
+        com.tacz.guns.client.gui.overlay.GunCrosshairOverlay.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             // 先推进动画时间轴，再派发按键：这样本 tick 触发的动作在本 tick 就能看到第一帧。

@@ -335,6 +335,7 @@ public class LocalPlayerShoot {
                     } else {
                         SoundPlayManager.playShootSound(player, display, gunData);
                     }
+                    com.tacz.guns.client.particle.MuzzleFlashHelper.spawn(player, display);
                     TaczEventBus.post(new GunFirePostEvent(player, mainHandItem, LogicalSide.CLIENT));
                 }
             });
