@@ -6,11 +6,7 @@ import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.Bedr
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
-import net.minecraft.util.profiling.ProfilerFiller;
-import org.jetbrains.annotations.NotNull;
 
-import javax.annotation.ParametersAreNonnullByDefault;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.HashMap;
@@ -21,17 +17,16 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 基岩版模型资源集。
  *
- * <p><b>为什么是「只索引、不解析」</b>：这个监听器的 {@code prepare}/{@code apply} 跑在
- * {@code Minecraft.<init>} 资源重载里，主线程要等它们全部完成才会开始画第一帧。枪包里有
- * 327 个 geo 模型，实测全部解析 + 烘焙要 6–8 秒——那段时间窗口已经建好但一帧都没有，
- * 用户看到的就是纯黑屏（连 Mojang 图标都不出现）。所以这里只做文件名索引（毫秒级），
- * 真正读文件、解析、烘焙推迟到 {@link #getModel} 第一次被调用时，单个模型 10ms 量级。</p>
+ * <p><b>为什么不挂到 Fabric 的资源重载链上</b>：挂上去之后它就成了 {@code Minecraft.<init>} 里
+ * {@code createReload(...)} 的一个环节，任何异常都会让<b>整个</b>资源重载失败——字体、音效、
+ * GUI 纹理统统不 apply，表现为「标题界面空、没有声音、什么都点不动」。tacz 只是一个内容模组，
+ * 没有任何理由拥有把原版资源一起拖死的能力。</p>
  *
- * <p>模型 id 就是文件相对路径：{@code geo_models/gun/ak47_geo.json} → {@code tacz:gun/ak47_geo}，
- * 与枪包 display json 里的 {@code "model"} 字段一致。直接扫目录而不是维护「id → 处理器」登记表，
- * 玩家自己丢进来的枪包不需要任何登记代码。</p>
+ * <p>所以改成：客户端自己 {@link #bind}（在 {@code resourceManager} 就绪后的第一个 tick 里调），
+ * 只做文件名索引（毫秒级）；真正读文件、解析、烘焙推迟到 {@link #getModel} 首次调用，
+ * 单个模型 10ms 量级。启动期主线程一秒都不多占。</p>
  */
-public class BedrockModelResourceSet extends SimplePreparableReloadListener<Map<Identifier, Identifier>> {
+public class BedrockModelResourceSet {
     private static final String DIR = "geo_models";
     private static final String SUFFIX = ".json";
 
@@ -49,26 +44,25 @@ public class BedrockModelResourceSet extends SimplePreparableReloadListener<Map<
         return INSTANCE;
     }
 
-    @Override
-    @NotNull
-    @ParametersAreNonnullByDefault
-    protected Map<Identifier, Identifier> prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
-        Map<Identifier, Identifier> index = new HashMap<>();
-        for (Identifier file : resourceManager.listResources(DIR, id -> id.getPath().endsWith(SUFFIX)).keySet()) {
-            Identifier id = toModelId(file);
-            if (id != null) {
-                index.put(id, file);
-            }
-        }
-        return index;
-    }
-
-    @Override
-    @ParametersAreNonnullByDefault
-    protected void apply(Map<Identifier, Identifier> index, ResourceManager resourceManager, ProfilerFiller profiler) {
+    /**
+     * 绑定资源管理器并重建文件名索引。资源重载后必须重新调用一次。
+     * 任何异常都只影响本模组的模型，绝不外抛。
+     */
+    public void bind(ResourceManager resourceManager) {
         this.resources = resourceManager;
-        this.fileIndex = index;
         this.modelCache.clear();
+        Map<Identifier, Identifier> index = new HashMap<>();
+        try {
+            for (Identifier file : resourceManager.listResources(DIR, id -> id.getPath().endsWith(SUFFIX)).keySet()) {
+                Identifier id = toModelId(file);
+                if (id != null) {
+                    index.put(id, file);
+                }
+            }
+        } catch (Throwable t) {
+            SimpleBedrockModel.LOGGER.error("基岩模型索引失败", t);
+        }
+        this.fileIndex = index;
         SimpleBedrockModel.LOGGER.info("基岩模型索引: {}（解析推迟到首次使用）", index.size());
     }
 
@@ -93,18 +87,20 @@ public class BedrockModelResourceSet extends SimplePreparableReloadListener<Map<
         if (rm == null || file == null) {
             return null;
         }
-        Optional<Resource> resource = rm.getResource(file);
-        if (resource.isEmpty()) {
-            return null;
-        }
-        try (InputStream stream = resource.get().open()) {
-            BedrockModelPOJO pojo = RawResourceLoaders.CLIENT_ONLY_LOADER.load(stream, BedrockModelPOJO.class);
-            if (pojo == null) {
+        try {
+            Optional<Resource> resource = rm.getResource(file);
+            if (resource.isEmpty()) {
                 return null;
             }
-            BedrockModel model = new BedrockModel(pojo);
-            BedrockModel existing = modelCache.putIfAbsent(location, model);
-            return existing == null ? model : existing;
+            try (InputStream stream = resource.get().open()) {
+                BedrockModelPOJO pojo = RawResourceLoaders.CLIENT_ONLY_LOADER.load(stream, BedrockModelPOJO.class);
+                if (pojo == null) {
+                    return null;
+                }
+                BedrockModel model = new BedrockModel(pojo);
+                BedrockModel existing = modelCache.putIfAbsent(location, model);
+                return existing == null ? model : existing;
+            }
         } catch (Exception e) {
             // 单个模型坏掉不应该让整包模型全部加载失败。
             SimpleBedrockModel.LOGGER.error("Failed to load bedrock model: {}", file, e);

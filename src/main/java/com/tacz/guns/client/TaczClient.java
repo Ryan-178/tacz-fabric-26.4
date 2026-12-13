@@ -73,6 +73,20 @@ public class TaczClient implements ClientModInitializer {
     private static void rebuildIndexes(net.minecraft.client.Minecraft client) {
         long started = System.nanoTime();
         try {
+            // 原版资源自检：如果这几项是 false，说明原版资源重载本身失败，
+            // 那「菜单空、没声音」就不是 tacz 造成的，日志里能一眼分清责任。
+            try {
+                var rm = client.getResourceManager();
+                com.tacz.guns.GunMod.LOGGER.info("原版资源自检: lang={} titleBg={}",
+                        rm.getResource(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "lang/zh_cn.json")).isPresent(),
+                        rm.getResource(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "textures/gui/title/background/panorama_0.png")).isPresent());
+            } catch (Throwable ignored) {
+            }
+            // 基岩模型/动画的索引在这里重建，而不是挂在原版重载链上（见 ReloadListenersRegister）。
+            com.github.mcmodderanchor.simplebedrockmodel.v1.resource.BedrockModelResourceSet
+                    .getInstance().bind(client.getResourceManager());
+            com.github.mcmodderanchor.simplebedrockmodel.v1.resource.BedrockAnimationResourceSet
+                    .getInstance().bind(client.getResourceManager());
             ClientIndexManager.rebuild();
             com.tacz.guns.crafting.GunSmithTableRecipeManager.reload(client.getResourceManager());
             // 显示数据（模型/贴图/音效表）挂在索引上，必须在索引重建之后。

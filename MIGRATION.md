@@ -1953,3 +1953,23 @@ NullPointerException: Cannot invoke "PreparableReloadListener.reload(...)" becau
 
 顺带说明为什么不用「先等一会儿」糊过去：6–8 秒无任何反馈的纯黑屏，用户只会认为崩了。
 启动路径上一秒都不能多占，这个原则对 26.4 这种把资源重载塞进 `Minecraft.<init>` 的版本尤其成立。
+
+### 4.40 标题界面空、没有声音：资源集不能挂在原版重载链上
+
+4.39 之后能进到标题界面，但「菜单什么都没有、没有一点声音、音乐放不出来」。这不是黑屏了，
+是**原版资源重载整体没 apply**。
+
+根因是把自己挂进了 `Minecraft.<init>` 的 `createReload(...)`。那个 reload 是**异步**的
+（`ReloadInstance` + 完成回调，不是 `.get()` 阻塞），所以链里任何一个 listener 抛异常，
+结果只是「整体失败 + 打一行日志」，客户端照常起、照常画——但字体、音效、GUI 纹理一个都没加载。
+表现就是：Mojang 图标出来了（那是加载前的画面），菜单出来是空的，没有任何声音。
+
+结论：**内容模组不该有把原版资源一起拖死的能力。**
+
+改法：
+- `ReloadListenersRegister.registerClient()` 改为空。两个 ResourceSet 不再实现 `PreparableReloadListener`，
+  从 Fabric 的 reload 链上彻底摘掉。
+- 改为公开 `bind(ResourceManager)`：由 `TaczClient` 在资源管理器就绪后的第一个 tick 里调用，
+  只做文件名索引（毫秒级），解析仍然惰性。资源重载后重新 `bind` 一次即可。
+- 顺带加了一行原版资源自检日志（`lang=` / `titleBg=`），这样下次再出现「空界面」时，
+  一眼就能分清是原版 reload 失败还是 tacz 自己的数据问题。
