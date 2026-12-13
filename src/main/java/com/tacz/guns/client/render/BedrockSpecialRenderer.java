@@ -63,17 +63,21 @@ public class BedrockSpecialRenderer implements SpecialModelRenderer<Identifier> 
      * 都没有就退回 {@code textures/entity/empty.png}——宁可画成透明，也不要让整块变成紫黑格。</p>
      */
     public static Identifier textureOf(Identifier modelId) {
-        String namespace = modelId.getNamespace();
+        // 枪包的约定：模型 geo_models/<dir>/<name>[_geo].json，贴图 textures/<dir>/uv/<name>.png。
+        // 例如 block/gun_smith_table -> textures/block/uv/gun_smith_table.png，
+        // gun/ak47_geo -> textures/gun/uv/ak47.png。不在这里探测文件是否存在——每帧一次 I/O
+        // 不值得，缺图时紫黑格比卡顿更好定位。
         String path = modelId.getPath();
-        var resources = Minecraft.getInstance().getResourceManager();
-        Identifier blockTexture = Identifier.fromNamespaceAndPath(namespace, "textures/block/" + path + ".png");
-        if (resources.getResource(blockTexture).isPresent()) {
-            return blockTexture;
+        int slash = path.indexOf('/');
+        String dir = slash > 0 ? path.substring(0, slash) : path;
+        String name = slash > 0 ? path.substring(slash + 1) : path;
+        int slash2 = name.lastIndexOf('/');
+        if (slash2 >= 0) {
+            name = name.substring(slash2 + 1);
         }
-        Identifier entityTexture = Identifier.fromNamespaceAndPath(namespace, "textures/entity/" + path + ".png");
-        if (resources.getResource(entityTexture).isPresent()) {
-            return entityTexture;
+        if (name.endsWith("_geo")) {
+            name = name.substring(0, name.length() - 4);
         }
-        return Identifier.fromNamespaceAndPath(namespace, "textures/entity/empty.png");
+        return Identifier.fromNamespaceAndPath(modelId.getNamespace(), "textures/" + dir + "/uv/" + name + ".png");
     }
 }

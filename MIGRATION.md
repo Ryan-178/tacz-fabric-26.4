@@ -1879,3 +1879,46 @@ Mixin 的规则是「mixin 类里与目标类同名同描述符的方法视为 o
 `createEntityRenderers`、`respawn`、`startAttack`、`submitHandsWithItems`、`tick`×2）。
 
 服务端复验：`Done (3.413s)`、工作台 199 条、枪包 70/25/128。
+
+### 4.38 客户端第四次崩溃：基岩资源集是空的（`val$listener` 为 null）
+
+崩溃点在 `Minecraft.<init>` 的资源重载，早于任何界面：
+
+```
+NullPointerException: Cannot invoke "PreparableReloadListener.reload(...)" because "this.val$listener" is null
+  at ReloadListenersRegister$1.reload(ReloadListenersRegister.java:43)
+```
+
+三个问题叠在一起，全部是「代码在、但从来没跑过」的形态：
+
+1. **`BedrockModelResourceSet.INSTANCE` 从来没被赋值。** 上游靠一张「模型 id → 处理器」的静态表，
+   表由各模组初始化时登记；这次移植只保留了类的骨架，没有任何地方 `new` 过它，`getInstance()`
+   恒返回 null。`ReloadListenersRegister` 拿它去包一层 `IdentifiableResourceReloadListener`，
+   闭包捕获的就是 null，资源重载一调就 NPE。
+2. **路径约定整条是错的。** 原实现按 `models/bedrock/<id>.json` 找文件，而枪包里模型在
+   `geo_models/<dir>/<name>_geo.json`、动画在 `animations/<name>.animation.json`。就算 INSTANCE 有值，
+   也一个文件都找不到。
+3. **模型 id 与动画 id 是两个不同的东西。** display json 里 `"model": "tacz:gun/ak47_geo"`、
+   `"animation": "tacz:ak47"`，代码却拿模型 id 去查动画。
+
+改法：**放弃登记表，改成目录扫描。**
+
+- `BedrockModelResourceSet` / `BedrockAnimationResourceSet` 改为 `INSTANCE` 饿汉单例，`prepare` 里
+  `resourceManager.listResources("geo_models", id -> id.getPath().endsWith(".json"))`，把文件相对路径
+  直接当 id（`geo_models/gun/ak47_geo.json` → `tacz:gun/ak47_geo`）。`listResources` 在 26.4 的签名是
+  `(String, ResourceManager.Selector)`，`Selector` 只有一个 `boolean isIncluded(Identifier)`。
+- 好处正合用户诉求：玩家自己丢进来的枪包不需要任何登记代码就能被扫到。
+- `AnimatedBedrockModel.of(modelId, animationId)` 拆成两参，单参版本用
+  「取末段 + 去 `_geo`」猜动画 id（`tacz:gun/ak47_geo` → `tacz:ak47`）。
+- 贴图规则同步纠正：`textures/<dir>/uv/<name>.png`，`block/gun_smith_table` →
+  `textures/block/uv/gun_smith_table.png`，`gun/ak47_geo` → `textures/gun/uv/ak47.png`。不再每帧探测文件。
+- 方块实体渲染器的 id 也错了：BE 类型是 `tacz:gun_smith_table`，模型是 `tacz:block/gun_smith_table`，
+  两者不能互顶。改为 `(beId, modelPath)` 成对登记，并补上 `attachment_workbench` / `ammo_workbench`。
+- **音效键的非法 id**：`SoundEffectKeyframesSerializer` 里 `Identifier.parse(soundId)` 在 26.4 会抛
+  `IdentifierException`（`tacz:ak74m:ak74m_inspect_tilt` 多一个冒号、`mag_drop_sound\mag_drup...` 用反斜杠），
+  1.20.1 的 `ResourceLocation` 只打 warn。改成 `tryParse`，非法就跳过该音效，动作本身保留——
+  否则一把枪的音效写错会让它整把枪的动画都加载失败。
+
+新增离线自检 `tools/BedrockResourceCheck.java`（无 GL）：解析并烘焙 `geo_models/**/*.json` 与
+`animations/**/*.animation.json`。结果 **模型 327 / 动画 71，失败 0**。这个数字很关键：它证明
+104M 资源包的模型数据层是完好的，剩下的只可能是渲染侧问题。

@@ -35,15 +35,21 @@ public abstract class MixinBlockEntityRenderers {
         if (renderers == null) {
             return;
         }
-        Identifier statueId = Identifier.fromNamespaceAndPath("tacz", "statue");
-        BlockEntityType<?> statue = BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(statueId);
-        if (statue != null) {
-            renderers.put(statue, new BedrockBlockEntityRenderer<>(statueId));
+        // 注意：方块实体类型的 id 与模型 id 不是一回事。BE 叫 tacz:gun_smith_table，
+        // 模型在 geo_models/block/gun_smith_table.json，即 tacz:block/gun_smith_table。
+        putRenderer(renderers, "gun_smith_table", "block/gun_smith_table");
+        putRenderer(renderers, "attachment_workbench", "block/attachment_workbench");
+        putRenderer(renderers, "ammo_workbench", "block/ammo_workbench");
+    }
+
+    private static void putRenderer(Map<BlockEntityType<?>, BlockEntityRenderer<?, ?>> renderers,
+                                    String blockEntityId, String modelPath) {
+        BlockEntityType<?> type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(
+                Identifier.fromNamespaceAndPath("tacz", blockEntityId));
+        if (type == null) {
+            return;
         }
-        Identifier smithTableId = Identifier.fromNamespaceAndPath("tacz", "gun_smith_table");
-        BlockEntityType<?> smithTable = BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(smithTableId);
-        if (smithTable != null) {
-            renderers.put(smithTable, new BedrockBlockEntityRenderer<>(smithTableId));
-        }
+        renderers.put(type, new BedrockBlockEntityRenderer<>(
+                Identifier.fromNamespaceAndPath("tacz", modelPath)));
     }
 }

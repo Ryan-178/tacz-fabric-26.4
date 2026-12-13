@@ -67,7 +67,8 @@ public class TaczClient implements ClientModInitializer {
      */
     /** 手持枪械的默认模型：枪械物品在 items json 里统一声明成 ak47 的模型。 */
     private static net.minecraft.resources.Identifier playIdleFallback() {
-        return net.minecraft.resources.Identifier.fromNamespaceAndPath(MOD_ID, "ak47");
+        // 模型 id，不是动画 id：枪包里的模型文件在 geo_models/gun/ 下，带 _geo 后缀。
+        return net.minecraft.resources.Identifier.fromNamespaceAndPath(MOD_ID, "gun/ak47_geo");
     }
 
     private static void playIdleIfNeeded(net.minecraft.client.player.LocalPlayer player) {

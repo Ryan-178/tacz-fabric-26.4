@@ -44,23 +44,47 @@ public final class AnimatedBedrockModel {
         this.animations = animations;
     }
 
-    /** 按模型 id 构建；模型不存在时返回 null。 */
+    /** 按模型 id 构建；模型不存在时返回 null。动画 id 由模型 id 推导，推导不到再退回同名。 */
     @Nullable
     public static AnimatedBedrockModel of(Identifier modelId) {
+        return of(modelId, guessAnimationId(modelId));
+    }
+
+    /**
+     * @param animationId 枪包 display json 里的 {@code "animation"} 字段（{@code tacz:ak47}）。
+     *                    注意它与模型 id（{@code tacz:gun/ak47_geo}）不是同一个东西，不能互相顶替。
+     */
+    @Nullable
+    public static AnimatedBedrockModel of(Identifier modelId, @Nullable Identifier animationId) {
         BedrockModel model = BedrockModelResourceSet.getInstance().getModel(modelId);
         if (model == null) {
             return null;
         }
         Map<String, BedrockAnimation> byName = new HashMap<>();
-        // 动画文件名与模型 id 同名（tacz:ak47 -> animations/ak47.animation.json），
-        // 这是枪包的既有约定，不为它另造索引。
-        List<BedrockAnimation> list = BedrockAnimationResourceSet.getInstance().getAnimations(modelId);
+        List<BedrockAnimation> list = animationId == null ? null
+                : BedrockAnimationResourceSet.getInstance().getAnimations(animationId);
+        if (list == null) {
+            list = BedrockAnimationResourceSet.getInstance().getAnimations(modelId);
+        }
         if (list != null) {
             for (BedrockAnimation animation : list) {
                 byName.put(animation.getName(), animation);
             }
         }
         return new AnimatedBedrockModel(model, Collections.unmodifiableMap(byName));
+    }
+
+    /** {@code tacz:gun/ak47_geo} → {@code tacz:ak47}：去掉目录与 {@code _geo} 后缀。 */
+    private static Identifier guessAnimationId(Identifier modelId) {
+        String path = modelId.getPath();
+        int slash = path.lastIndexOf('/');
+        if (slash >= 0) {
+            path = path.substring(slash + 1);
+        }
+        if (path.endsWith("_geo")) {
+            path = path.substring(0, path.length() - 4);
+        }
+        return Identifier.fromNamespaceAndPath(modelId.getNamespace(), path);
     }
 
     public BedrockModel getModel() {
