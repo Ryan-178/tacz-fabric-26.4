@@ -6,6 +6,7 @@
   "client": [
     "MixinBlockEntityRenderers",
     "MixinItemModels",
+    "MixinMenuScreens",
     "MixinLocalPlayerGunOperator",
     "MixinMinecraftGunInput"
   ],

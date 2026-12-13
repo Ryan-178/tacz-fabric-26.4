@@ -59,6 +59,7 @@ public class GunMod implements ModInitializer {
         com.tacz.guns.init.ModEntities.ENTITY_TYPES.register();
         com.tacz.guns.init.ModAttributes.ATTRIBUTES.register();
         com.tacz.guns.init.ModCreativeTabs.TABS.register();
+        com.tacz.guns.init.ModMenus.register();
         ModSounds.SOUNDS.register();
 
 

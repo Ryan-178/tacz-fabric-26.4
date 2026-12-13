@@ -1489,3 +1489,81 @@ javac 直编 0 错误，`gradle build` 全绿，产物 64M（含 104M 未压缩�
 4. **17 个网络消息**：`ServerMessageSound`、`ClientMessageCraft`、`ClientMessageRefitGun` 等，清单在 §4.28 之后。
 5. **第一人称枪模**：物品渲染走的是通用 `ItemModel`，第一人称手持的手部模型替换与开火后坐位移还没接 `FirstPersonHandsAndItemsRenderer`。
 6. **远端枪声**：`NetworkHandler.sendSoundToNearby` 目前是空实现，多人环境下别人听不到你的枪声。
+
+---
+
+### 4.33 容器界面 + 合成系统 + 改装台
+
+这一轮把「枪能造、能改、能存取」这三件事接上了。之前工作台、弹药箱打开是空的，因为 `createMenu` 直接 `return null`，`crafting` 整包也不存在。
+
+**一、合成系统：不套原版 Recipe**
+
+1.20.1 的 `GunSmithTableRecipe implements Recipe<Inventory>`，靠 `RecipeManager` 管理。26.4 的 `Recipe` 已改成 `Recipe<T extends RecipeInput>`，`Inventory` 不再是 `RecipeInput`，硬套要包一层适配 + 注册 `RecipeType` + `RecipeSerializer`。
+
+但工作台本来就不是 3x3 合成：材料不进格子，直接从背包扣。所以这里干脆**不实现 `Recipe`**，自己维护一张表：
+
+```java
+public record GunSmithTableRecipe(Identifier id, List<TableMaterial> materials, TableResult result)
+```
+
+`GunSmithTableRecipeManager` 在资源重载时扫 `data/tacz/recipes/**/*.json`，解析出材料（支持 `{"item": "tacz:x"}` 与 `{"item": {"tag": "forge:y"}}` 两种写法）与产物。
+
+**实测加载 199 条配方**（70 把枪 + 128 个配件 + 若干弹药）。
+
+**二、结果物品要用 Builder 造**
+
+配方的 `result.id` 是**枪包 id**（`tacz:ak47`），不是物品注册名 —— 70 把枪共用一个 `modern_kinetic_gun` 物品，具体哪把由数据组件决定：
+
+```java
+case "gun" -> GunItemBuilder.create().setId(id).setCount(amount).build();
+case "ammo" -> AmmoItemBuilder.create().setId(id).setCount(amount).build();
+case "attachment" -> AttachmentItemBuilder.create().setId(id).setCount(amount).build();
+```
+
+**三、Forge 标签的兼容数据**
+
+配方里 170 处写的是 `forge:ingots/iron` 这类 Forge 标签，Fabric 环境没有这些标签数据，材料永远匹配不上。做法是**补一份兼容标签**（`data/forge/tags/item/...`），把 16 个标签映射到原版物品（`forge:ingots/iron` → `minecraft:iron_ingot`，`forge:dusts/redstone` → `minecraft:redstone`，等等）。
+
+**四、26.4 的 `Slot` 与 `MenuType` 都变了**
+
+- `Slot` 构造从 4 参变 5 参，多了一个 `Slot.Section`（`RESULT` / `INVENTORY` / `HOTBAR` / `CONTAINER` / `INPUT` …），原版用它决定标签页顺序与快速移动规则。
+- `MenuType` 只接受 `(syncId, inventory)` 两参的 `MenuSupplier`，**拿不到方块坐标**。工作台不需要坐标，直接两参；弹药箱需要方块实体，用 `ThreadLocal` 在 `createMenu` 里临时传递：
+
+```java
+public static void open(AmmoStorageBlockEntity blockEntity) { PENDING.set(blockEntity); }
+// 构造里 AmmoStorageMenu 读出来并 remove
+```
+
+这是 Fabric 环境下 `MenuType` 没有扩展数据通道时的常见做法。
+
+**五、界面注册必须 mixin**
+
+26.4 的 `MenuScreens` 也是注册表（`MenuScreens.bootstrap(WritableRegistry)`），没有对外注册方法 —— 和 `ItemModels` / `BlockEntityRenderers` 一样。加一个 `MixinMenuScreens` 在 `bootstrap` 的 `TAIL` 写入两个界面。
+
+同理，26.4 的界面绘制变成两段式：`extractRenderState(GuiGraphicsExtractor)` 替代原来的 `render(...)`，`SlotWidget` 替代 `Slot` 直接参与点击。所有坐标与文字都走 `GuiGraphicsExtractor`（`fill` / `text` / `mouseX` / `mouseY`）。
+
+**六、三个界面**
+
+- **工作台** `GunSmithTableScreen`：左边 12 行可滚动的配方列表（不可做的显示为灰色），右边是选中配方的材料清单（缺料标红）与产物。点产物槽取走时由菜单统一校验并扣材料。
+- **弹药箱** `AmmoStorageScreen`：上方 27 格只读预览（按弹药类型聚合），点任意一格把那种弹药全部取进背包；下方玩家背包。
+- **改装台** `GunRefitScreen`：左边六个附件槽（瞄具/枪口/枪托/握把/激光/扩容弹匣），右边背包里能装的配件。点槽位卸载，点配件安装（自动替换同类型旧件）。手持枪按 **G** 打开。
+
+改装台第一版直接在本地改 `ItemStack` —— 单人立刻生效；多人环境需要服务端校验，要等配套的改装网络消息（下一批）。
+
+**七、验证**
+
+```
+工作台配方已加载: 199 条
+Done (3.392s)
+枪包资源: 已加载 (枪 70 / 弹药 25 / 配件 128)
+Failed to load data file: 0
+```
+
+javac 直编 0 错误，`gradle build` 全绿。
+
+**八、仍然缺的**
+
+- **17 个网络消息**（下一批）：`ServerMessageSound`、`ClientMessageCraft`、`ClientMessageRefitGun`、`ClientMessageUnloadAttachment` 等。补完之后改装台与多人枪声才算完整。
+- **改装台的附件渲染**：界面里只用文字列出槽位与配件名，还没画 3D 枪模与附件图标。
+- **JEI 兼容**：配方不在原版 `RecipeManager` 里，JEI 看不到 —— 要单独写插件。
+- **第一人称枪模**：物品渲染走通用 `ItemModel`，第一人称手部替换与开火后坐位移未接。

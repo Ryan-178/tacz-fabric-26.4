@@ -22,6 +22,8 @@ public final class TaczKeyMappings {
     public static final KeyMapping BOLT = register("bolt", InputConstants.KEY_X);
     public static final KeyMapping UNLOAD = register("unload", InputConstants.KEY_U);
     public static final KeyMapping MELEE = register("melee", InputConstants.KEY_V);
+    /** 打开改装台（手持枪时可用）。 */
+    public static final KeyMapping REFIT = register("refit", InputConstants.KEY_G);
 
     private TaczKeyMappings() {
     }
@@ -36,10 +38,22 @@ public final class TaczKeyMappings {
         return mapping;
     }
 
+    /** 打开改装台。 */
+    private static void openRefit(net.minecraft.client.player.LocalPlayer player) {
+        net.minecraft.world.item.ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof com.tacz.guns.api.item.IGun)) {
+            return;
+        }
+        net.minecraft.client.Minecraft.getInstance().setScreenAndShow(new com.tacz.guns.client.gui.GunRefitScreen());
+    }
+
     /** 触发本 tick 内所有被按下的枪械按键。 */
     public static void tick(net.minecraft.client.player.LocalPlayer player) {
         if (player == null) {
             return;
+        }
+        while (REFIT.consumeClick()) {
+            openRefit(player);
         }
         var operator = com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator.fromLocalPlayer(player);
         while (RELOAD.consumeClick()) {

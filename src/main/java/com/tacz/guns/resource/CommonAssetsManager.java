@@ -272,6 +272,9 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         java.util.List<net.minecraft.server.packs.resources.PreparableReloadListener> collected = new java.util.ArrayList<>();
         manager.reloadAndRegister(collected::add);
 
+        // 工作台配方与枪包资源同源（都在 data 包），单独挂一个监听器便于客户端复用。
+        helper.registerReloadListener(new com.tacz.guns.crafting.RecipeReloadListener("recipes_server"));
+
         helper.registerReloadListener(new net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener() {
             @Override
             public net.minecraft.resources.Identifier getFabricId() {

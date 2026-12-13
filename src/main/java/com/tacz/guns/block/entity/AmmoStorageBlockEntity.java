@@ -112,8 +112,8 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
     @Override
     public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int id, net.minecraft.world.entity.player.Inventory inv,
                                                                          net.minecraft.world.entity.player.Player player) {
-        // 弹药箱界面随 M5 客户端一并实现
-        return null;
+        com.tacz.guns.inventory.AmmoStorageMenu.open(this);
+        return new com.tacz.guns.inventory.AmmoStorageMenu(id, inv);
     }
 
     @Override

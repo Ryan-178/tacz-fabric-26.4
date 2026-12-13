@@ -36,6 +36,7 @@ public class TaczClient implements ClientModInitializer {
                 // 模型实例持有已烘焙的骨骼树，重载后必须丢弃，否则会继续用旧资源。
                 com.tacz.guns.client.model.AnimatedModelCache.clear();
                 ClientIndexManager.rebuild();
+                com.tacz.guns.crafting.GunSmithTableRecipeManager.reload(resourceManager);
                 // 显示数据（模型/贴图/音效表）挂在索引上，必须在索引重建之后。
                 com.tacz.guns.client.resource.ClientDisplayLoader.loadAll();
             }
