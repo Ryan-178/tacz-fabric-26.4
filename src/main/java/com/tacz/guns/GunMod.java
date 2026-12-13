@@ -6,6 +6,7 @@ import com.tacz.guns.config.ServerConfig;
 import com.tacz.guns.fabric.config.ModConfigRegistry;
 import com.tacz.guns.init.ModSounds;
 import com.tacz.guns.network.NetworkHandler;
+import net.minecraft.resources.Identifier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -80,6 +81,12 @@ public class GunMod implements ModInitializer {
         com.tacz.guns.resource.CommonAssetsManager.registerFabricListeners();
 
         initialized = true;
-        LOGGER.info("[TACZ] Fabric 26.4 bootstrap finished (framework stage)");
+        // 启动自检：这几个 id 必须真的进了注册表，否则客户端会表现为「创造栏里没有枪」，
+        // 而日志里看不出任何异常。26.4 的注册表 bootstrap 时机和 1.20.1 不同，这一行用来定位。
+        Identifier gunItem = Identifier.fromNamespaceAndPath(MOD_ID, "modern_kinetic_gun");
+        Identifier smithTable = Identifier.fromNamespaceAndPath(MOD_ID, "gun_smith_table");
+        LOGGER.info("[TACZ] Fabric 26.4 初始化完成：物品 {} / 菜单 {}",
+                net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(gunItem) != null ? "已注册" : "缺失",
+                net.minecraft.core.registries.BuiltInRegistries.MENU.getValue(smithTable) != null ? "已注册" : "缺失");
     }
 }
