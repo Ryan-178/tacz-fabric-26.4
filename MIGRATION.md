@@ -1797,3 +1797,44 @@ javac 直编 0 错误，`gradle build` 全绿。
   不在本迁移范围内。
 - **REI / EMI**：26.4 没有 Fabric 版，等上游。
 - **改装台的图标位置**：现在是固定坐标，槽位多了会挤，没做自适应布局。
+
+---
+
+## §4.36 修一个只有客户端才会炸的启动失败（2026-12-13）
+
+用户实机启动报：
+
+```
+MixinApplyError: Mixin [tacz.mixins.json:MixinLocalPlayerGunOperator] FAILED during PREPARE
+Caused by: ClassNotFoundException: The specified mixin 'com.tacz.guns.mixin.MixinLocalPlayerGunOperator' was not found
+```
+
+**根因**：`tacz.mixins.json` 的 `package` 是 `com.tacz.guns.mixin`，条目是相对这个包解析的。
+但 `MixinLocalPlayerGunOperator` 与 `MixinMinecraftGunInput` 实际放在 `mixin/client/` 子包里，
+json 里却写成了不带前缀的裸类名：
+
+```json
+"client": ["MixinLocalPlayerGunOperator", "MixinMinecraftGunInput"]   // 解析成 com.tacz.guns.mixin.MixinXxx
+```
+
+而这三个 root 包的 `MixinBlockEntityRenderers` / `MixinItemModels` / `MixinMenuScreens` 是对的。
+修正是给子包条目补 `client.` 前缀。
+
+**为什么一直没发现**：`gradle build` 只编译，不加载 Mixin；服务端 `runServer` 只应用 `mixins`（common）段，
+`client` 段整个不参与。也就是说**纯服务端验证对 client mixin 是完全盲的**，
+这个错误在第一次真正启动客户端之前不可能暴露。
+
+**补的防线**：`tools/MixinCheck.java`
+
+用 ASM 扫 `build/classes/java/main` 下所有 `@Mixin` 类，取 `@Mixin.value()` 得到目标类，
+再从这三个 jar 里读目标类的方法集，逐个比对 `@Inject` / `@WrapOperation` 等的 `method=` 名字。
+现在输出：
+
+```
+已校验注入点: 10
+全部通过
+```
+
+注意两个实现细节：`@Inject` 的 retention 是 CLASS，注解在 `invisibleAnnotations`，
+但 `@WrapOperation`（MixinExtras）在 `visibleAnnotations`，两处都要读；
+`AnnotationNode.values` 是平铺的 `[key, value, key, value]`，不能按对象遍历。

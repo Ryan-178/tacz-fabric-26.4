@@ -7,8 +7,8 @@
     "MixinBlockEntityRenderers",
     "MixinItemModels",
     "MixinMenuScreens",
-    "MixinLocalPlayerGunOperator",
-    "MixinMinecraftGunInput",
+    "client.MixinLocalPlayerGunOperator",
+    "client.MixinMinecraftGunInput",
     "client.MixinFirstPersonHandsAndItemsRenderer"
   ],
   "injectors": {
