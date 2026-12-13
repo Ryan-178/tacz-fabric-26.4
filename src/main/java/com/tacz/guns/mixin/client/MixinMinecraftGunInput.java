@@ -32,16 +32,19 @@ public abstract class MixinMinecraftGunInput {
         if (player == null) {
             return;
         }
-        net.minecraft.resources.Identifier modelId =
-                com.tacz.guns.client.render.BedrockModelIds.of(player.getMainHandItem(), net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "ak47"), true);
-        if (modelId == null) {
+        // 模型与动画都以枪包 display json 为准：模型是 tacz:gun/ak47_geo，动画文件是 tacz:ak47，两者不同名。
+        com.tacz.guns.client.resource.GunDisplayInstance display =
+                com.tacz.guns.api.TimelessAPI.getGunDisplay(player.getMainHandItem()).orElse(null);
+        if (display == null || display.getModel() == null) {
             return;
         }
         com.tacz.guns.client.model.AnimatedBedrockModel model =
-                com.tacz.guns.client.model.AnimatedModelCache.get(modelId);
-        if (model != null) {
-            model.play("shoot", false);
+                com.tacz.guns.client.model.AnimatedBedrockModel.of(display.getModel(), display.getAnimation());
+        if (model == null) {
+            return;
         }
+        com.tacz.guns.client.model.AnimatedModelCache.put(display.getModel(), model);
+        model.play("shoot", false);
     }
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)

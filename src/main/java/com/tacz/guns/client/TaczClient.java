@@ -116,25 +116,30 @@ public class TaczClient implements ClientModInitializer {
      * <p>止动待机（{@code static_idle}）是枪包里的固定姿势，不是循环动画，
      * 它的作用是把枪摆在手该在的位置——没有它，枪会停在原点。</p>
      */
-    /** 手持枪械的默认模型：枪械物品在 items json 里统一声明成 ak47 的模型。 */
-    private static net.minecraft.resources.Identifier playIdleFallback() {
-        // 模型 id，不是动画 id：枪包里的模型文件在 geo_models/gun/ 下，带 _geo 后缀。
-        return net.minecraft.resources.Identifier.fromNamespaceAndPath(MOD_ID, "gun/ak47_geo");
-    }
-
+    /**
+     * 手持枪械且没有别的动画在播时，回到止动待机姿势。
+     *
+     * <p>止动待机（{@code static_idle}）是枪包里的固定姿势，不是循环动画，
+     * 它的作用是把枪摆在手该在的位置——没有它，枪会停在原点。
+     * 模型与动画 id 都取自枪包的 display json，每把枪各不相同。</p>
+     */
     private static void playIdleIfNeeded(net.minecraft.client.player.LocalPlayer player) {
         var gun = com.tacz.guns.api.item.IGun.getIGunOrNull(player.getMainHandItem());
         if (gun == null) {
             return;
         }
-        net.minecraft.resources.Identifier modelId = com.tacz.guns.client.render.BedrockModelIds.of(player.getMainHandItem(), playIdleFallback(), true);
-        if (modelId == null) {
+        com.tacz.guns.client.resource.GunDisplayInstance display =
+                com.tacz.guns.api.TimelessAPI.getGunDisplay(player.getMainHandItem()).orElse(null);
+        if (display == null || display.getModel() == null) {
             return;
         }
-        com.tacz.guns.client.model.AnimatedBedrockModel model = com.tacz.guns.client.model.AnimatedModelCache.get(modelId);
-        if (model == null || model.getCurrentAnimation() != null) {
+        com.tacz.guns.client.model.AnimatedBedrockModel model =
+                com.tacz.guns.client.model.AnimatedModelCache.get(display.getModel());
+        if (model == null) {
             return;
         }
-        model.play("static_idle", false);
+        if (model.getCurrentAnimation() == null && model.getAnimations().containsKey("static_idle")) {
+            model.play("static_idle", true);
+        }
     }
 }

@@ -111,10 +111,18 @@ public final class AnimatedBedrockModel {
         }
         float lengthS = animation.getSpecifiedEndTimeS();
         if (lengthS <= 0.0F) {
-            // 静态姿势：直接把姿势套上去，不进时间轴。
-            currentAnimation = animationName;
-            runner = null;
-            context = null;
+            // 静态姿势（没有 animation_length，只有一组骨骼变换）：必须立刻求值并套到骨骼上。
+            // 之前这里只记了名字没有套姿势，结果 static_idle 永远不生效，枪一直停在模型原点。
+            AnimationContext staticContext = new AnimationContext(0L);
+            AnimationRunner staticRunner = new AnimationRunner(animation, staticContext);
+            staticContext.setProgress(0L);
+            model.applyPose(staticRunner.evaluate());
+            this.context = staticContext;
+            this.runner = staticRunner;
+            this.animationNanos = 0L;
+            this.lastTickNanos = System.nanoTime();
+            this.looping = true;
+            this.currentAnimation = animationName;
             return;
         }
         this.context = new AnimationContext((long) (lengthS * 1_000_000_000L));

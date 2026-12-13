@@ -21,7 +21,25 @@ import java.util.Map;
 public final class ClientIndexManager {
     private static volatile Map<Identifier, ClientGunIndex> gunIndex = Map.of();
 
+    /** 非枪械的显示数据：id → 模型 id。弹药、配件、槽位适配器、方块共用一张表。 */
+    private static volatile Map<Identifier, Identifier> displayModels = Map.of();
+    /** 非枪械的显示数据：id → display 里写的贴图 id（相对 textures/ 的路径）。 */
+    private static volatile Map<Identifier, Identifier> displayTextures = Map.of();
+
     private ClientIndexManager() {
+    }
+
+    public static void putDisplays(Map<Identifier, Identifier> models, Map<Identifier, Identifier> textures) {
+        displayModels = Map.copyOf(models);
+        displayTextures = Map.copyOf(textures);
+    }
+
+    public static Identifier getDisplayModel(Identifier id) {
+        return id == null ? null : displayModels.get(id);
+    }
+
+    public static Identifier getDisplayTexture(Identifier id) {
+        return id == null ? null : displayTextures.get(id);
     }
 
     /** 从服务端索引重建客户端索引；资源重载与登录完成后各调一次。 */

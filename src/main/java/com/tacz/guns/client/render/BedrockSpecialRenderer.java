@@ -44,14 +44,37 @@ public class BedrockSpecialRenderer implements SpecialModelRenderer<Identifier> 
                 (pose, consumer) -> model.renderToBuffer(pose, consumer, light, overlay));
     }
 
+    /**
+     * 物品的包围盒角点。GUI 用它做缩放和裁剪：不给的话物品可能被当成零尺寸，
+     * 表现为「物品栏里是一个点」或者整个不显示。
+     */
     @Override
     public void getExtents(Consumer<Vector3fc> consumer) {
-        // 26.4 的包围盒用于 GUI 超大物品缩放，缺省不做特殊处理。
+        com.tacz.guns.client.model.AnimatedBedrockModel animated =
+                com.tacz.guns.client.model.AnimatedModelCache.get(defaultModel);
+        if (animated == null) {
+            return;
+        }
+        net.minecraft.world.phys.AABB box = animated.getModel().getRenderBoundingBox();
+        if (box == null) {
+            return;
+        }
+        // bedrock 模型的坐标是「像素、Y 向下」，这里按 1/16 缩放并翻转 Y，与 renderToBuffer 的换算一致。
+        double minX = box.minX / 16.0, maxX = box.maxX / 16.0;
+        double minY = -box.maxY / 16.0, maxY = -box.minY / 16.0;
+        double minZ = box.minZ / 16.0, maxZ = box.maxZ / 16.0;
+        for (double x : new double[]{minX, maxX}) {
+            for (double y : new double[]{minY, maxY}) {
+                for (double z : new double[]{minZ, maxZ}) {
+                    consumer.accept(new org.joml.Vector3f((float) x, (float) y, (float) z));
+                }
+            }
+        }
     }
 
     @Override
     public Identifier extractArgument(ItemStack stack) {
-        return BedrockModelIds.of(stack, defaultModel);
+        return BedrockModelIds.ofItem(stack, defaultModel);
     }
 
     /**

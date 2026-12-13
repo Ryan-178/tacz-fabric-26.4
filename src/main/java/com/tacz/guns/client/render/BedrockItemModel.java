@@ -30,6 +30,6 @@ public class BedrockItemModel implements ItemModel {
                        ItemDisplayContext context, ClientLevel level, ItemOwner owner, int seed) {
         // 第三参是 items/*.json 里声明的模型，它比「注册名同名模型」更权威：
         // modern_kinetic_gun 这个物品对应的是 ak47 的模型，两者名字本来就不一样。
-        state.newLayer().setupSpecialModel(renderer, BedrockModelIds.of(stack, defaultModel, true));
+        state.newLayer().setupSpecialModel(renderer, BedrockModelIds.ofItem(stack, defaultModel));
     }
 }

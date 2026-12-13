@@ -35,6 +35,13 @@ public final class AnimatedModelCache {
         return existing == null ? created : existing;
     }
 
+    /** 调用方已经知道动画 id 时，直接登记，避免缓存里的是用猜的动画 id 建出来的实例。 */
+    public static void put(Identifier modelId, AnimatedBedrockModel model) {
+        if (modelId != null && model != null) {
+            CACHE.put(modelId, model);
+        }
+    }
+
     /** 每帧推进所有缓存的模型。 */
     public static void tickAll() {
         for (AnimatedBedrockModel model : CACHE.values()) {

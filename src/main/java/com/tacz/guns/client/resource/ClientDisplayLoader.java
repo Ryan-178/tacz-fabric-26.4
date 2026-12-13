@@ -26,6 +26,14 @@ public final class ClientDisplayLoader {
 
     /** 资源重载后调用：把显示数据挂到对应的客户端枪索引上。 */
     public static int loadAll() {
+        MODELS.clear();
+        TEXTURES.clear();
+        int loaded = loadAll0();
+        ClientIndexManager.putDisplays(MODELS, TEXTURES);
+        return loaded;
+    }
+
+    private static int loadAll0() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.getResourceManager() == null) {
             return 0;
@@ -38,20 +46,63 @@ public final class ClientDisplayLoader {
             String path = fileId.getPath();
             String name = path.substring(DIR.length() + 1, path.length() - SUFFIX.length());
             Identifier gunId = Identifier.fromNamespaceAndPath(fileId.getNamespace(), name);
-            ClientGunIndex index = ClientIndexManager.getGun(gunId);
-            if (index == null) {
-                continue;
-            }
             try (BufferedReader reader = entry.getValue().openAsReader()) {
                 JsonObject json = GsonUtil.CLIENT_GSON.fromJson(reader, JsonObject.class);
-                if (json != null) {
-                    index.getDefaultDisplay().readFrom(fileId, json);
-                    loaded++;
+                if (json == null) {
+                    continue;
                 }
+                // 先登记到通用表：枪械索引在多人游戏里要等枪包同步才存在，
+                // 但 display 文件是本地资源，不能因为索引还没到就把文件丢了。
+                remember(gunId, json);
+                ClientGunIndex index = ClientIndexManager.getGun(gunId);
+                if (index != null) {
+                    index.getDefaultDisplay().readFrom(fileId, json);
+                }
+                loaded++;
             } catch (Exception ignored) {
                 // 单个显示文件坏了只影响这一把枪的外观/音效。
             }
         }
+        loadSimple("display/ammo", "_display.json");
+        loadSimple("display/attachments", "_display.json");
+        loadSimple("display/attachment_variants", "_display.json");
+        loadSimple("display/slot_adapters", "_display.json");
+        loadSimple("display/blocks", ".json");
         return loaded;
+    }
+
+    private static final Map<Identifier, Identifier> MODELS = new java.util.HashMap<>();
+    private static final Map<Identifier, Identifier> TEXTURES = new java.util.HashMap<>();
+
+    /** 从 display json 里取 model / texture 记进通用表。 */
+    private static void remember(Identifier id, JsonObject json) {
+        readId(json, "model").ifPresent(model -> MODELS.put(id, model));
+        readId(json, "texture").ifPresent(texture -> TEXTURES.put(id, texture));
+    }
+
+    private static java.util.Optional<Identifier> readId(JsonObject json, String key) {
+        com.google.gson.JsonElement element = json.get(key);
+        if (element == null || !element.isJsonPrimitive()) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.ofNullable(Identifier.tryParse(element.getAsString()));
+    }
+
+    /** 弹药、配件、槽位适配器、方块的 display：{@code <dir>/<name>_display.json → ns:name}。 */
+    private static void loadSimple(String dir, String suffix) {
+        Map<Identifier, Resource> files = Minecraft.getInstance().getResourceManager()
+                .listResources(dir, id -> id.getPath().endsWith(suffix));
+        for (Map.Entry<Identifier, Resource> entry : files.entrySet()) {
+            String path = entry.getKey().getPath();
+            String name = path.substring(dir.length() + 1, path.length() - suffix.length());
+            try (BufferedReader reader = entry.getValue().openAsReader()) {
+                JsonObject json = GsonUtil.CLIENT_GSON.fromJson(reader, JsonObject.class);
+                if (json != null) {
+                    remember(Identifier.fromNamespaceAndPath(entry.getKey().getNamespace(), name), json);
+                }
+            } catch (Exception ignored) {
+                // 单个文件坏了只影响这一项的外观。
+            }
+        }
     }
 }

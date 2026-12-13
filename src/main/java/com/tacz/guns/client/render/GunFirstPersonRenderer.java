@@ -95,7 +95,8 @@ public final class GunFirstPersonRenderer {
         poseStack.mulPose(new org.joml.Matrix4f().rotation(com.mojang.math.Axis.XP.rotationDegrees(4.0F * aim)));
         poseStack.scale(scale, scale, scale);
 
-        RenderType renderType = RenderTypes.entityCutout(display.getTexture());
+        RenderType renderType = RenderTypes.entityCutout(
+                BedrockModelIds.toTextureFile(display.getTexture()));
         BedrockRender.submit(collector, poseStack, renderType,
                 (pose, consumer) -> animated.getModel().renderToBuffer(pose, consumer, light, 0));
         poseStack.popPose();

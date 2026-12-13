@@ -1993,3 +1993,24 @@ NullPointerException: Cannot invoke "PreparableReloadListener.reload(...)" becau
 
 教训记一笔：**26.4 里凡是 `@At("RETURN")` 修改返回值的地方，都要先确认原集合可变**。
 `ImmutableMap` / `ImmutableList` 在 Minecraft 里出现频率很高，而 Mixin 的 `setReturnValue` 不会替你复制。
+
+### 4.42 全量复查：模型 id 解析链路与静态姿势
+
+逐行复查 7 个 Mixin、客户端入口、模型 id 解析、物品/方块渲染器之后，确认了四处「不崩但东西不对」的问题：
+
+1. **物品模型的 id 是错的。** `assets/tacz/items/modern_kinetic_gun.json` 写的是 `"model": "tacz:ak47"`，
+   而 geo 模型的实际 id 是 `tacz:gun/ak47_geo`；并且 70 把枪共用这一个物品，不可能用一个默认模型。
+   改为 `BedrockModelIds.ofItem(stack, fallback)`：枪 → display json 的 `model`；弹药 →
+   `display/ammo/<id>_display.json`；配件 → `display/attachments/...`；方块物品 → `display/blocks/...`。
+   为此给 `ClientIndexManager` 加了通用 display 表（模型 + 贴图），`ClientDisplayLoader` 现在扫
+   全部五个 display 目录，而不再只扫 `display/guns`。
+2. **display 的贴图 id 不是文件路径。** `"texture": "tacz:gun/uv/ak47"` 相对 `textures/`，
+   第一人称渲染直接把它丢给 `RenderTypes.entityCutout`，必然找不到。加 `toTextureFile()` 补
+   `textures/` 前缀与 `.png` 后缀。
+3. **静态姿势从未生效。** `AnimatedBedrockModel.play` 遇到没有 `animation_length` 的动画（枪包里的
+   `static_idle` 就是）只记下名字、不套骨骼变换，枪会一直停在模型原点。改成立刻求值并 `applyPose`。
+4. **物品包围盒为空。** `BedrockSpecialRenderer.getExtents` 什么都不给，GUI 会把物品当成零尺寸。
+   改为从模型的 AABB 给出 8 个角点（按 1/16 缩放，与骨骼渲染的换算一致）。
+
+顺带统一：开火动画与待机动画都改成「display 的 model + display 的 animation」两参解析，
+不再用猜的动画 id，也不再让所有枪都播 ak47 的动作。

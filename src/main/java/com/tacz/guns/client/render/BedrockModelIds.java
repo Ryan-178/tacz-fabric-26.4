@@ -19,6 +19,84 @@ public final class BedrockModelIds {
     private BedrockModelIds() {
     }
 
+    /**
+     * 物品 → 模型 id 的正式入口：优先用枪包 display json 里写的 {@code "model"}。
+     *
+     * <p>枪是 {@code display/guns/<枪名>_display.json}，弹药是 {@code display/ammo/<弹药名>_display.json}，
+     * 配件是 {@code display/attachments/<配件名>_display.json}。枪的 display 挂在枪索引上，
+     * 其余走 {@link com.tacz.guns.client.resource.index.ClientIndexManager} 的通用表。</p>
+     *
+     * <p>这条路必须排在「items json 里声明的默认模型」前面：{@code modern_kinetic_gun} 一个物品
+     * 对应 70 把枪，默认模型只能是其中一把，不能拿来当所有枪的外形。</p>
+     */
+    public static Identifier ofItem(ItemStack stack, Identifier fallback) {
+        if (stack == null || stack.isEmpty()) {
+            return fallback;
+        }
+        if (stack.getItem() instanceof com.tacz.guns.api.item.IGun) {
+            com.tacz.guns.client.resource.GunDisplayInstance display =
+                    com.tacz.guns.api.TimelessAPI.getGunDisplay(stack).orElse(null);
+            if (display != null && display.getModel() != null) {
+                return display.getModel();
+            }
+        }
+        if (stack.getItem() instanceof com.tacz.guns.api.item.IAmmo ammo) {
+            Identifier id = com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayModel(ammo.getAmmoId(stack));
+            if (id != null) {
+                return id;
+            }
+        }
+        if (stack.getItem() instanceof com.tacz.guns.api.item.IAttachment attachment) {
+            Identifier id = com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayModel(attachment.getAttachmentId(stack));
+            if (id != null) {
+                return id;
+            }
+        }
+        if (stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem) {
+            Identifier blockId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+            Identifier id = com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayModel(blockId);
+            if (id != null) {
+                return id;
+            }
+        }
+        return of(stack, fallback, false);
+    }
+
+    /** display 里写的贴图 id（{@code tacz:gun/uv/ak47}），没有就返回 null。 */
+    public static Identifier textureOf(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        if (stack.getItem() instanceof com.tacz.guns.api.item.IGun) {
+            return com.tacz.guns.api.TimelessAPI.getGunDisplay(stack)
+                    .map(com.tacz.guns.client.resource.GunDisplayInstance::getTexture).orElse(null);
+        }
+        if (stack.getItem() instanceof com.tacz.guns.api.item.IAmmo ammo) {
+            return com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayTexture(ammo.getAmmoId(stack));
+        }
+        if (stack.getItem() instanceof com.tacz.guns.api.item.IAttachment attachment) {
+            return com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayTexture(attachment.getAttachmentId(stack));
+        }
+        if (stack.getItem() instanceof net.minecraft.world.item.BlockItem) {
+            return com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayTexture(
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        }
+        return null;
+    }
+
+    /** display 的贴图 id 是相对 {@code textures/} 的路径，要补前缀和后缀才是真正的文件。 */
+    public static Identifier toTextureFile(Identifier textureId) {
+        if (textureId == null) {
+            return null;
+        }
+        String path = textureId.getPath();
+        if (path.startsWith("textures/")) {
+            return textureId;
+        }
+        return Identifier.fromNamespaceAndPath(textureId.getNamespace(),
+                "textures/" + path + (path.endsWith(".png") ? "" : ".png"));
+    }
+
     public static Identifier of(ItemStack stack, Identifier fallback) {
         return of(stack, fallback, false);
     }
