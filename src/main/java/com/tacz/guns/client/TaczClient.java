@@ -23,6 +23,8 @@ public class TaczClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // 按键必须在这里注册：Fabric 要求早于 GameOptions 初始化。
+        TaczKeyMappings.register();
         // 骨骼模型与动画的资源加载器：没有这两行，BedrockModelResourceSet 永远是空的，
         // 枪模一个都画不出来（这是 M6 重构客户端入口时丢掉的一行，M5 的回归点）。
         com.github.mcmodderanchor.simplebedrockmodel.v1.resource.ReloadListenersRegister.registerClient();

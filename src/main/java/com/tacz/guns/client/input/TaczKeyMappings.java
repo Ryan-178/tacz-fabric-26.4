@@ -16,26 +16,44 @@ import net.minecraft.client.KeyMapping;
  * <p>按键只在客户端注册；服务端不感知键位，收到的都是动作消息。</p>
  */
 public final class TaczKeyMappings {
-    public static final KeyMapping RELOAD = register("reload", InputConstants.KEY_R);
-    public static final KeyMapping FIRE_SELECT = register("fire_select", InputConstants.KEY_B);
-    public static final KeyMapping INSPECT = register("inspect", InputConstants.KEY_Z);
-    public static final KeyMapping BOLT = register("bolt", InputConstants.KEY_X);
-    public static final KeyMapping UNLOAD = register("unload", InputConstants.KEY_U);
-    public static final KeyMapping MELEE = register("melee", InputConstants.KEY_V);
+    public static final KeyMapping RELOAD = create("reload", InputConstants.KEY_R);
+    public static final KeyMapping FIRE_SELECT = create("fire_select", InputConstants.KEY_B);
+    public static final KeyMapping INSPECT = create("inspect", InputConstants.KEY_Z);
+    public static final KeyMapping BOLT = create("bolt", InputConstants.KEY_X);
+    public static final KeyMapping UNLOAD = create("unload", InputConstants.KEY_U);
+    public static final KeyMapping MELEE = create("melee", InputConstants.KEY_V);
     /** 打开改装台（手持枪时可用）。 */
-    public static final KeyMapping REFIT = register("refit", InputConstants.KEY_G);
+    public static final KeyMapping REFIT = create("refit", InputConstants.KEY_G);
 
     private TaczKeyMappings() {
     }
 
-    private static KeyMapping register(String name, int keyCode) {
-        KeyMapping mapping = new KeyMapping(
+    /**
+     * 注册按键。
+     *
+     * <p><b>必须由 {@code ClientModInitializer} 显式调用，不能写在静态初始化器里。</b>
+     * 类是惰性加载的：之前把注册放在 {@code <clinit>}，第一次 {@link #tick} 时才触发，
+     * 那时 {@code GameOptions} 已经建好，Fabric 直接抛
+     * {@code IllegalStateException: GameOptions has already been initialised}，
+     * 并升级成 {@code ExceptionInInitializerError} 把客户端带走。</p>
+     */
+    public static void register() {
+        KeyMappingHelper.registerKeyMapping(RELOAD);
+        KeyMappingHelper.registerKeyMapping(FIRE_SELECT);
+        KeyMappingHelper.registerKeyMapping(INSPECT);
+        KeyMappingHelper.registerKeyMapping(BOLT);
+        KeyMappingHelper.registerKeyMapping(UNLOAD);
+        KeyMappingHelper.registerKeyMapping(MELEE);
+        KeyMappingHelper.registerKeyMapping(REFIT);
+    }
+
+    private static KeyMapping create(String name, int keyCode) {
+        // 只构造、不注册：构造不碰 GameOptions，注册才会。
+        return new KeyMapping(
                 "key.tacz." + name,
                 InputConstants.Type.KEYBOARD,
                 keyCode,
                 KeyMapping.Category.GAMEPLAY);
-        KeyMappingHelper.registerKeyMapping(mapping);
-        return mapping;
     }
 
     /** 打开改装台。 */

@@ -2014,3 +2014,25 @@ NullPointerException: Cannot invoke "PreparableReloadListener.reload(...)" becau
 
 顺带统一：开火动画与待机动画都改成「display 的 model + display 的 animation」两参解析，
 不再用猜的动画 id，也不再让所有枪都播 ak47 的动作。
+
+### 4.43 `ExceptionInInitializerError`：按键注册写在了静态初始化器里
+
+```
+ExceptionInInitializerError
+  at TaczClient.lambda$onInitializeClient$0(TaczClient.java:68)
+Caused by: IllegalStateException: GameOptions has already been initialised
+  at KeyMappingRegistryImpl.registerKeyMapping
+  at TaczKeyMappings.register(TaczKeyMappings.java:37)
+  at TaczKeyMappings.<clinit>
+```
+
+`TaczKeyMappings` 把七个 `KeyMapping` 的注册塞在静态初始化器里（`static final KeyMapping X = register(...)`）。
+类是惰性加载的——第一次 `TaczKeyMappings.tick(player)` 才触发 `<clinit>`，而那时已经跑了 399 个 tick，
+`GameOptions` 早就建好了。Fabric 的 `KeyMappingHelper` 只允许在 `ClientModInitializer` 阶段注册。
+
+修法：字段改成 `create(...)` 只构造 `KeyMapping`（构造不碰 `GameOptions`），注册抽成显式的
+`register()`，由 `TaczClient.onInitializeClient` 第一行调用。
+
+这一类错误的共同形态值得记：**「类加载时机」和「代码执行时机」不是一回事**。
+静态初始化器看起来在启动时跑，其实在第一次访问类时才跑；凡是依赖「必须早于某个初始化阶段」的注册，
+都不能放在静态初始化器里。
