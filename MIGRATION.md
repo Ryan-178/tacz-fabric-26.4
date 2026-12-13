@@ -1922,3 +1922,34 @@ NullPointerException: Cannot invoke "PreparableReloadListener.reload(...)" becau
 新增离线自检 `tools/BedrockResourceCheck.java`（无 GL）：解析并烘焙 `geo_models/**/*.json` 与
 `animations/**/*.animation.json`。结果 **模型 327 / 动画 71，失败 0**。这个数字很关键：它证明
 104M 资源包的模型数据层是完好的，剩下的只可能是渲染侧问题。
+
+### 4.39 客户端能进但全黑屏：主线程被资源重载按住
+
+第四次崩溃修好后能进游戏，但黑屏，连 Mojang 图标都不出现。没有 crash report —— 说明不是异常，
+是**主线程在 `Minecraft.<init>` 里被资源重载阻塞，一帧都还没画**。
+
+三段重活全压在那一个时机上：
+
+1. `BedrockModelResourceSet.apply` 一次性 `new BedrockModel(pojo)` 烘焙 327 个 geo 模型。离线实测
+   （`tools/BedrockResourceCheck`，纯 CPU、无 GL）**9.2 秒**，其中烘焙占 6–8 秒。
+2. `BedrockAnimationResourceSet.apply` 烘 71 个动画文件。
+3. `client_index` 监听器里同步跑 `ClientIndexManager.rebuild()` + `GunSmithTableRecipeManager.reload()`
+   + `ClientDisplayLoader.loadAll()`（70 把枪 / 25 弹药 / 128 配件的全部 display JSON + 199 条配方）。
+
+三件事都发生在 `Minecraft.<init>` 的 `createReload(...).get()` 里，窗口已创建但首帧未提交，
+表现就是纯黑。上游那套叫 **Lazy**JsonDataManager 不是随便起的名——惰性是必须的，这次移植把它做成了 eager。
+
+改法，三层：
+
+- **只索引不解析**：两个 ResourceSet 的泛型改成 `Map<Identifier, Identifier>`（id → 文件 id），
+  `prepare` 只 `listResources` 收集文件名（毫秒级），`apply` 只换索引 + 清缓存。
+  真正的读文件/解析/烘焙推迟到 `getModel` / `getAnimations` 首次调用，单个模型 10ms 量级，
+  用 `ConcurrentHashMap.putIfAbsent` 保证多线程只烘焙一次。
+- **索引重建挪到 tick**：`client_index` 监听器只打 `indexDirty` 标记，重建在下一个
+  `ClientTickEvents.END_CLIENT_TICK` 里做，并 `try/catch Throwable`——索引失败最多是没有枪模，
+  不该把客户端带走。标题界面本来也不需要枪的索引。
+- **后台预热**：重建完成后起一条 daemon 线程跑 `BedrockModelResourceSet.preloadAll()`，
+  避免第一把手枪在渲染线程上现读 1MB JSON。
+
+顺带说明为什么不用「先等一会儿」糊过去：6–8 秒无任何反馈的纯黑屏，用户只会认为崩了。
+启动路径上一秒都不能多占，这个原则对 26.4 这种把资源重载塞进 `Minecraft.<init>` 的版本尤其成立。

@@ -18,6 +18,9 @@ import net.minecraft.server.packs.resources.ResourceManager;
 public class TaczClient implements ClientModInitializer {
     public static final String MOD_ID = "tacz";
 
+    /** 资源重载过、但索引还没重建。 */
+    private static volatile boolean indexDirty = true;
+
     @Override
     public void onInitializeClient() {
         // 骨骼模型与动画的资源加载器：没有这两行，BedrockModelResourceSet 永远是空的，
@@ -33,12 +36,16 @@ public class TaczClient implements ClientModInitializer {
 
             @Override
             public void onResourceManagerReload(ResourceManager resourceManager) {
-                // 模型实例持有已烘焙的骨骼树，重载后必须丢弃，否则会继续用旧资源。
+                // 只打标，真正的重建推到下一个客户端 tick。
+                //
+                // 这个监听器跑在 Minecraft.<init> 的主线程上，而它里面要做的是「解析 70 把枪、
+                // 25 种弹药、128 个配件的全部显示 JSON + 199 条配方 + 重建三套索引」。
+                // 之前放在这里，实测能把主线程按住十几秒：窗口已经建出来，但一帧都没画，
+                // 用户看到的就是纯黑屏（连 Mojang 图标都不出现）。标题界面根本不需要这些索引，
+                // 挪到 tick 里之后启动立刻可见。
                 com.tacz.guns.client.model.AnimatedModelCache.clear();
-                ClientIndexManager.rebuild();
-                com.tacz.guns.crafting.GunSmithTableRecipeManager.reload(resourceManager);
-                // 显示数据（模型/贴图/音效表）挂在索引上，必须在索引重建之后。
-                com.tacz.guns.client.resource.ClientDisplayLoader.loadAll();
+                indexDirty = true;
+                com.tacz.guns.GunMod.LOGGER.info("客户端资源重载：已打标，索引重建推迟到下一 tick");
             }
         });
 
@@ -47,6 +54,10 @@ public class TaczClient implements ClientModInitializer {
         com.tacz.guns.client.gui.overlay.GunCrosshairOverlay.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (indexDirty) {
+                indexDirty = false;
+                rebuildIndexes(client);
+            }
             // 第一人称枪模的后坐位移每 tick 衰减一次。
             com.tacz.guns.client.render.GunFirstPersonRenderer.tick();
             // 先推进动画时间轴，再派发按键：这样本 tick 触发的动作在本 tick 就能看到第一帧。
@@ -57,6 +68,32 @@ public class TaczClient implements ClientModInitializer {
             TaczKeyMappings.tick(client.player);
             playIdleIfNeeded(client.player);
         });
+    }
+
+    private static void rebuildIndexes(net.minecraft.client.Minecraft client) {
+        long started = System.nanoTime();
+        try {
+            ClientIndexManager.rebuild();
+            com.tacz.guns.crafting.GunSmithTableRecipeManager.reload(client.getResourceManager());
+            // 显示数据（模型/贴图/音效表）挂在索引上，必须在索引重建之后。
+            com.tacz.guns.client.resource.ClientDisplayLoader.loadAll();
+            com.tacz.guns.GunMod.LOGGER.info("客户端索引重建完成，耗时 {} ms",
+                    (System.nanoTime() - started) / 1_000_000);
+            // 模型解析本身要 6 秒左右，放到后台线程做，别让第一把手枪在渲染线程上现读 1MB JSON。
+            Thread preload = new Thread(() -> {
+                try {
+                    com.github.mcmodderanchor.simplebedrockmodel.v1.resource.BedrockModelResourceSet
+                            .getInstance().preloadAll();
+                } catch (Throwable t) {
+                    com.tacz.guns.GunMod.LOGGER.error("模型预热失败", t);
+                }
+            }, "tacz-model-preload");
+            preload.setDaemon(true);
+            preload.start();
+        } catch (Throwable t) {
+            // 索引失败不应该把客户端一起带走：没有枪模也还能玩，崩了就什么都玩不了。
+            com.tacz.guns.GunMod.LOGGER.error("客户端索引重建失败", t);
+        }
     }
 
     /**
