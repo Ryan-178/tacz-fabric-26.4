@@ -141,6 +141,15 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 return true;
             }
         }
+        // 点产物格 = 合成一次（材料与产物都在服务端处理）。
+        var current = this.menu.getSelected();
+        if (current != null
+                && mouseX >= this.leftPos + 126 && mouseX <= this.leftPos + 158
+                && mouseY >= this.topPos + 82 && mouseY <= this.topPos + 114) {
+            com.tacz.guns.network.NetworkHandler.sendToServer(
+                    new com.tacz.guns.network.message.ClientMessageCraft(current.id(), this.menu.containerId));
+            return true;
+        }
         return super.mouseClicked(event, doubleClick);
     }
 

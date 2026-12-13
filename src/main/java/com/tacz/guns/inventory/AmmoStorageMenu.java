@@ -106,9 +106,54 @@ public class AmmoStorageMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /** 对某一类弹药的操作。 */
+    public enum Action {
+        /** 取一组（一个堆叠上限）。 */
+        TAKE_ONE,
+        /** 全取。 */
+        TAKE_ALL
+    }
+
+    /** 服务端执行一次弹药箱操作。 */
+    public void handleInteraction(Player player, int entryId, Action action) {
+        if (storage == null) {
+            return;
+        }
+        var contents = storage.getContents();
+        if (entryId < 0 || entryId >= contents.size()) {
+            return;
+        }
+        var content = contents.get(entryId);
+        if (content.count() <= 0) {
+            return;
+        }
+        int want = action == Action.TAKE_ALL
+                ? (int) Math.min(content.count(), Integer.MAX_VALUE)
+                : Math.min((int) content.count(), content.sample().getMaxStackSize());
+        ItemStack taken = storage.extractAmmo(content.sample(), want, false);
+        if (!taken.isEmpty() && !player.getInventory().add(taken)) {
+            player.drop(taken, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
+        refreshMirror();
+        player.inventoryMenu.broadcastChanges();
+    }
+
     /** 上方只读预览的格数，界面需要用它区分「存储格」和「玩家背包」。 */
     public static int storageSlotCount() {
         return STORAGE_SLOTS;
+    }
+
+    /** 服务端推来的聚合内容直接覆盖本地镜像（客户端只读展示用）。 */
+    public void applyServerContents(java.util.List<AmmoStorageEntry> entries) {
+        for (int i = 0; i < STORAGE_SLOTS; i++) {
+            mirror.setItem(i, ItemStack.EMPTY);
+        }
+        for (AmmoStorageEntry entry : entries) {
+            if (entry.id() < 0 || entry.id() >= STORAGE_SLOTS || entry.count() <= 0) {
+                continue;
+            }
+            mirror.setItem(entry.id(), entry.sample().copyWithCount((int) Math.min(entry.count(), 99)));
+        }
     }
 
     public AmmoStorageBlockEntity getStorage() {

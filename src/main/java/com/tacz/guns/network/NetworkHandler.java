@@ -17,6 +17,23 @@ import com.tacz.guns.network.message.ServerMessageBulletHitBlock;
 import com.tacz.guns.network.message.ServerMessageLevelUp;
 import com.tacz.guns.network.message.ServerMessageSyncBaseTimestamp;
 import com.tacz.guns.network.message.ServerMessageUpdateEntityData;
+import com.tacz.guns.network.message.ClientMessageCraft;
+import com.tacz.guns.network.message.ClientMessageRefitGun;
+import com.tacz.guns.network.message.ClientMessageUnloadAttachment;
+import com.tacz.guns.network.message.ClientMessagePlayerUnloadGun;
+import com.tacz.guns.network.message.ClientMessageAmmoStorageClick;
+import com.tacz.guns.network.message.ServerMessageCraft;
+import com.tacz.guns.network.message.ServerMessageRefreshRefitScreen;
+import com.tacz.guns.network.message.ServerMessageSwapItem;
+import com.tacz.guns.network.message.ServerMessageSound;
+import com.tacz.guns.network.message.ServerMessageGunUnload;
+import com.tacz.guns.network.message.ClientMessageAmmoStorageInteract;
+import com.tacz.guns.network.message.ClientMessageLaserColor;
+import com.tacz.guns.network.message.ClientMessageInstallVirtualAttachment;
+import com.tacz.guns.network.message.ClientMessageSetAttachmentVariant;
+import com.tacz.guns.network.message.ClientMessageSetSlotAdapter;
+import com.tacz.guns.network.message.ServerMessageAmmoStorageContents;
+import com.tacz.guns.network.message.ServerMessageSyncGunPack;
 import com.tacz.guns.network.message.event.ServerMessageGunDraw;
 import com.tacz.guns.network.message.event.ServerMessageGunFinishReload;
 import com.tacz.guns.network.message.event.ServerMessageGunFire;
@@ -136,25 +153,62 @@ public final class NetworkHandler {
                 ServerMessageGunKill::encode, ServerMessageGunKill::decode, ServerMessageGunKill::handle,
                 NetworkChannel.Direction.PLAY_TO_CLIENT);
 
-        // ---- 待移植（保持 1.20.1 的消息 id 与方向）----
-        //  7  ServerMessageSound                    S2C（依赖 SoundPlayManager）
-        //  8  ServerMessageBulletHitBlock           S2C（依赖 HitBlockEffectHandler）
-        //  9  ClientMessageCraft                    C2S（依赖 GunSmithTableMenu）
-        // 10  ServerMessageCraft                    S2C（依赖 GunSmithTableScreen）
-        // 11  ClientMessageRefitGun                 C2S（依赖 IAttachment/AttachmentPropertyManager）
-        // 12  ClientMessageInstallVirtualAttachment C2S
-        // 13  ServerMessageRefreshRefitScreen       S2C
-        // 14  ClientMessageUnloadAttachment         C2S
-        // 15  ServerMessageSwapItem                 S2C（依赖 SwapItemWithOffHand）
-        // 20  ServerMessageUpdateEntityData         S2C（依赖 SyncedEntityData）
-        // 21  ServerMessageSyncGunPack              S2C（依赖枪包同步）
-        // 31  ClientMessageLaserColor               C2S
-        // 32  ClientMessageAmmoStorageInteract      C2S
-        // 33  ClientMessageSetAttachmentVariant     C2S
-        // 34  ClientMessageSetSlotAdapter           C2S
-        // 35  ClientMessageAmmoStorageClick         C2S
-        // 36  ServerMessageAmmoStorageContents      S2C
-        // 39  ClientMessagePlayerUnloadGun          C2S
+        // ---- 界面 / 合成 / 改装（1.20.1 的 id 9~15，本地因 9 已被占用整体后移）----
+        CHANNEL.registerMessage(42, ClientMessageCraft.class,
+                ClientMessageCraft::encode, ClientMessageCraft::decode, ClientMessageCraft::handle,
+                NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(43, ServerMessageCraft.class,
+                ServerMessageCraft::encode, ServerMessageCraft::decode, ServerMessageCraft::handle,
+                NetworkChannel.Direction.PLAY_TO_CLIENT);
+        CHANNEL.registerMessage(44, ClientMessageRefitGun.class,
+                ClientMessageRefitGun::encode, ClientMessageRefitGun::decode, ClientMessageRefitGun::handle,
+                NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(45, ClientMessageUnloadAttachment.class,
+                ClientMessageUnloadAttachment::encode, ClientMessageUnloadAttachment::decode,
+                ClientMessageUnloadAttachment::handle, NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(46, ServerMessageRefreshRefitScreen.class,
+                ServerMessageRefreshRefitScreen::encode, ServerMessageRefreshRefitScreen::decode,
+                ServerMessageRefreshRefitScreen::handle, NetworkChannel.Direction.PLAY_TO_CLIENT);
+        CHANNEL.registerMessage(47, ServerMessageSwapItem.class,
+                ServerMessageSwapItem::encode, ServerMessageSwapItem::decode, ServerMessageSwapItem::handle,
+                NetworkChannel.Direction.PLAY_TO_CLIENT);
+
+        // ---- 声音与弹药 ----
+        CHANNEL.registerMessage(48, ServerMessageSound.class,
+                ServerMessageSound::encode, ServerMessageSound::decode, ServerMessageSound::handle,
+                NetworkChannel.Direction.PLAY_TO_CLIENT);
+        CHANNEL.registerMessage(49, ClientMessagePlayerUnloadGun.class,
+                ClientMessagePlayerUnloadGun::encode, ClientMessagePlayerUnloadGun::decode,
+                ClientMessagePlayerUnloadGun::handle, NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(50, ServerMessageGunUnload.class,
+                ServerMessageGunUnload::encode, ServerMessageGunUnload::decode, ServerMessageGunUnload::handle,
+                NetworkChannel.Direction.PLAY_TO_CLIENT);
+        CHANNEL.registerMessage(51, ClientMessageAmmoStorageClick.class,
+                ClientMessageAmmoStorageClick::encode, ClientMessageAmmoStorageClick::decode,
+                ClientMessageAmmoStorageClick::handle, NetworkChannel.Direction.PLAY_TO_SERVER);
+
+        // ---- 弹药箱 / 改装细节 / 枪包握手 ----
+        CHANNEL.registerMessage(52, ClientMessageAmmoStorageInteract.class,
+                ClientMessageAmmoStorageInteract::encode, ClientMessageAmmoStorageInteract::decode,
+                ClientMessageAmmoStorageInteract::handle, NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(53, ClientMessageLaserColor.class,
+                ClientMessageLaserColor::encode, ClientMessageLaserColor::decode, ClientMessageLaserColor::handle,
+                NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(54, ClientMessageInstallVirtualAttachment.class,
+                ClientMessageInstallVirtualAttachment::encode, ClientMessageInstallVirtualAttachment::decode,
+                ClientMessageInstallVirtualAttachment::handle, NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(55, ClientMessageSetAttachmentVariant.class,
+                ClientMessageSetAttachmentVariant::encode, ClientMessageSetAttachmentVariant::decode,
+                ClientMessageSetAttachmentVariant::handle, NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(56, ClientMessageSetSlotAdapter.class,
+                ClientMessageSetSlotAdapter::encode, ClientMessageSetSlotAdapter::decode,
+                ClientMessageSetSlotAdapter::handle, NetworkChannel.Direction.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(57, ServerMessageAmmoStorageContents.class,
+                ServerMessageAmmoStorageContents::encode, ServerMessageAmmoStorageContents::decode,
+                ServerMessageAmmoStorageContents::handle, NetworkChannel.Direction.PLAY_TO_CLIENT);
+        CHANNEL.registerMessage(58, ServerMessageSyncGunPack.class,
+                ServerMessageSyncGunPack::encode, ServerMessageSyncGunPack::decode,
+                ServerMessageSyncGunPack::handle, NetworkChannel.Direction.PLAY_TO_CLIENT);
 
         CHANNEL.seal();
     }
@@ -199,8 +253,15 @@ public final class NetworkHandler {
                                          net.minecraft.resources.Identifier gunId,
                                          net.minecraft.resources.Identifier gunDisplayId,
                                          String soundId, float volume, float pitch) {
-        // 声音在本机已经播过；远端玩家由服务端同步的射击事件触发同样的播放，
-        // 这里不再额外发包，避免同一声枪响播两次。
+        // 射击事件本身已经通过 ServerMessageGunShoot 广播给跟踪实体，那条消息在客户端侧
+        // 会走本地音效路径；这里再补一条专用声音包，让「只跟踪位置、不跟踪枪」的远处玩家
+        // 也能听到枪响（距离衰减由 GunSoundInstance 自己按 attenuationDistance 算）。
+        if (!(shooter instanceof net.minecraft.server.level.ServerPlayer)) {
+            return;
+        }
+        ServerMessageSound message = new ServerMessageSound(shooter.getId(), gunId, gunDisplayId,
+                soundId, volume, pitch, distance);
+        CHANNEL.sendToTrackingEntity(shooter, message);
     }
 
     private NetworkHandler() {

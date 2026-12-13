@@ -140,6 +140,35 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /**
+     * 服务端执行一次合成。
+     *
+     * <p>客户端只发配方 id，材料扣除与产物发放都在这里完成，避免客户端伪造。</p>
+     */
+    public void doCraft(Identifier recipeId, Player player) {
+        GunSmithTableRecipe recipe = GunSmithTableRecipeManager.byId(recipeId);
+        if (recipe == null) {
+            return;
+        }
+        if (!player.isCreative()) {
+            if (!GunSmithTableRecipeManager.canCraft(player, recipe)) {
+                return;
+            }
+            GunSmithTableRecipeManager.consume(player, recipe);
+        }
+        ItemStack output = recipe.getOutput();
+        if (output.isEmpty()) {
+            return;
+        }
+        if (!player.getInventory().add(output)) {
+            player.drop(output, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            serverPlayer.inventoryMenu.broadcastChanges();
+        }
+        refreshOutput();
+    }
+
     /** 供界面按分类过滤用。 */
     public List<GunSmithTableRecipe> recipesForTab(Identifier tab) {
         return GunSmithTableRecipeManager.byTab(tab);

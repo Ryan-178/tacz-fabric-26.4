@@ -1567,3 +1567,102 @@ javac 直编 0 错误，`gradle build` 全绿。
 - **改装台的附件渲染**：界面里只用文字列出槽位与配件名，还没画 3D 枪模与附件图标。
 - **JEI 兼容**：配方不在原版 `RecipeManager` 里，JEI 看不到 —— 要单独写插件。
 - **第一人称枪模**：物品渲染走通用 `ItemModel`，第一人称手部替换与开火后坐位移未接。
+
+---
+
+## §4.34 十七个网络消息全部落地（2026-12-13）
+
+订阅里「17 个网络消息」这一批收尾了。上游 1.20.1 的 17 个消息类全部有对应实现，
+编译 0 错误、`gradle build` 全绿、服务端 `Done (3.750s)`。
+
+### 一、完成清单
+
+| # | 类 | 方向 | 做什么 | 与上游的差别 |
+|---|----|------|--------|-------------|
+| 42 | `ClientMessageCraft` | C2S | 请求工作台合成，只发配方 id + 菜单 id | 无 |
+| 43 | `ServerMessageCraft` | S2C | 通知界面刷新 | 不引用 `GunSmithTableScreen`（避开 `@OnlyIn` 耦合） |
+| 44 | `ClientMessageRefitGun` | C2S | 把背包某个配件装到枪上 | 去掉 `GunRefitTrigger`（成就）与 `AttachmentPropertyManager`（属性修饰，本移植版无此层） |
+| 45 | `ClientMessageUnloadAttachment` | C2S | 从主手枪上卸某个槽位的配件 | 上游用菜单槽位，这里直接针对主手 |
+| 46 | `ServerMessageRefreshRefitScreen` | S2C | 通知改装界面重画 | 26.4 删了 `Minecraft.screen` 字段，改为置一个静态 flag 让界面自己取 |
+| 47 | `ServerMessageSwapItem` | S2C | 通知客户端主副手交换过 | 上游 post `SwapItemWithOffHand` 事件；这里改成重置攻击冷却，语义等价 |
+| 48 | `ServerMessageSound` | S2C | 把枪声广播给附近玩家 | 无 |
+| 49 | `ClientMessagePlayerUnloadGun` | C2S | 卸下整把枪的弹药 | 用 `IGun.dropAllAmmo` 替代手写发弹药物品 |
+| 50 | `ServerMessageGunUnload` | S2C | 告知客户端某玩家卸了弹 | 无 |
+| 51 | `ClientMessageAmmoStorageClick` | C2S | 点弹药箱里某一类弹药 | 新增 `AmmoStorageMenu.Action`（`TAKE_ONE` / `TAKE_ALL`）与 `handleInteraction` |
+| 52 | `ClientMessageAmmoStorageInteract` | C2S | 把手持枪的子弹一次性存进箱子 | 保留 5 tick 冷却语义；弹药 id 从 `GunData.getAmmoId()` 取 |
+| 53 | `ClientMessageLaserColor` | C2S | 提交激光颜色 | `writeMap` 换成手写 `size + 循环`，因为 26.4 `FriendlyByteBuf.writeMap` 的签名变了 |
+| 54 | `ClientMessageInstallVirtualAttachment` | C2S | 装虚拟 OEM 配件 | 去掉成就触发器 |
+| 55 | `ClientMessageSetAttachmentVariant` | C2S | 换配件皮肤 | 去掉成就触发器 |
+| 56 | `ClientMessageSetSlotAdapter` | C2S | 给槽位挂转接器 | 去掉成就触发器 |
+| 57 | `ServerMessageAmmoStorageContents` | S2C | 把弹药箱聚合内容同步给客户端 | 物品栈用 `ItemStackNbt.save/load` + `buf.writeNbt/readNbt`，因为 26.4 的 `ItemStack.STREAM_CODEC` 只吃 `RegistryFriendlyByteBuf` |
+| 58 | `ServerMessageSyncGunPack` | S2C | 枪包同步 | **降级为格式版本握手**，见下 |
+
+### 二、为什么枪包同步降级
+
+1.20.1 里 `ServerMessageSyncGunPack` 是一整套子系统：`GunPackSync` 压缩分片、
+客户端接收器、资源覆盖、`CommonNetworkCache`、`DataType` 枚举。它存在的理由是
+**玩家可以把枪包丢进 `config/tacz/` 目录，各人不一样**，服务端必须把自己的数据下发一遍。
+
+本移植版把默认枪包直接打进 jar 的 `resourcepacks/tacz_default_gun/`（104M / 3389 文件），
+服务端和客户端跑同一份 jar，数据天然一致。为「下载自己已经有的东西」再实现一套压缩分片
+没有收益，还有 CRC/分片顺序/断线重连三类新 bug 的风险。所以这条消息保留协议位、
+只带一个 `FORMAT_VERSION`，客户端收到后比对版本，不一致就打一行警告。
+
+如果以后要做「服务端自定义枪包下发」，`GunPackSync` 那套需要完整移植 —— 结论写在 §8。
+
+### 三、26.4 踩到的四个新坑
+
+**1. `FriendlyByteBuf.writeItem/readItem` 没了。**
+第一版照 1.20.1 写 `buf.writeItem(stack)`，报 `cannot find symbol`。改用
+`ItemStack.STREAM_CODEC` 又报 `FriendlyByteBuf cannot be converted to RegistryFriendlyByteBuf`
+—— 26.4 的物品栈流编解码需要注册表访问器，而自定义通道给的是裸 `FriendlyByteBuf`。
+最终方案是走 NBT：`buf.writeNbt(ItemStackNbt.save(stack))` / `ItemStackNbt.load(buf.readNbt())`。
+
+**2. `Minecraft.screen` 字段被删了。**
+`javap -p` 里整个 `Minecraft` 找不到 `screen`，只剩 `setScreenAndShow(Screen)`。
+所以「收到刷新包就去重画当前界面」这个写法在 26.4 编译不过。
+改成静态 flag：`GunRefitScreen.requestRefresh()` 置位，界面在 `extractRenderState` 里
+`consumeRefresh()` 取一次。这顺带解决了「在非改装界面收到包」的空指针问题。
+
+**3. `FriendlyByteBuf.writeMap` 签名变了。**
+1.20.1 的 `buf.writeMap(map, keyWriter, valueWriter)` 在 26.4 不再接受裸 `Map`。
+`ClientMessageLaserColor` 原本靠它序列化 `Map<AttachmentType, Integer>`，
+改成手写「`writeVarInt(size)` + 循环 `writeEnum/writeInt`」，读侧对称。
+
+**4. `IGun` 没有 `getAmmoId(ItemStack)`。**
+上游从枪物品上直接拿弹药 id；本移植版的 `IGun` 把这条路径放在了数据层。
+正确取法是 `TimelessAPI.getCommonGunIndex(gun.getGunId(stack)).map(i -> i.getGunData().getAmmoId())`
+—— 和 `ModernKineticGunScriptAPI` 走的是同一条路径。
+
+### 四、调用方接线
+
+三条链路都从「客户端本地改」改成了「发请求 → 服务端执行 → 回包刷新」：
+
+- **工作台**：`GunSmithTableScreen.mouseClicked` 里点产物格（`leftPos+126..158 / topPos+82..114`）
+  发 `ClientMessageCraft(current.id(), menu.containerId)`。服务端 `GunSmithTableMenu.doCraft`
+  校验 `containerId` 与菜单类型，创造模式不扣材料，否则 `canCraft` → `consume`，
+  产物 `add` 失败就 `drop(... SERVER_ONLY)`，最后 `broadcastChanges()` + `refreshOutput()`。
+- **改装台**：`GunRefitScreen.mouseClicked` 点槽位发 `ClientMessageUnloadAttachment(type)`，
+  点背包配件发 `ClientMessageRefitGun(invIndex, selectedSlot, type)`。
+  客户端不再直接调 `installAttachment` / `unloadAttachment`，多人服下也有服务端校验。
+- **远端枪声**：`NetworkHandler.sendSoundToNearby` 从空方法体改成真的发包
+  （`CHANNEL.sendToTrackingEntity(shooter, message)`），客户端 `SoundPlayManager.playMessageSound`
+  按「显示文件 id 路径 + 音效名」拼出 `tacz:ak47/shoot` 这样的资源 id 播 `GunSoundInstance`。
+
+### 五、验证
+
+```
+工作台配方已加载: 199 条
+Done (3.750s)
+枪包资源: 已加载 (枪 70 / 弹药 25 / 配件 128)
+Failed to load data file: 0
+```
+
+javac 直编（`-Xmaxerrs 100000`）0 错误，`gradle build` 全绿，产物 64M。
+
+### 六、仍然缺的
+
+- **第一人称枪模**：物品渲染走通用 `ItemModel`，第一人称手部替换与开火后坐位移未接 `FirstPersonHandsAndItemsRenderer`。
+- **改装台的 3D 渲染**：界面仍只用文字列出槽位与配件名，没画枪模和附件图标。
+- **JEI/REI 兼容**：配方不在原版 `RecipeManager` 里，需单独写插件。
+- **服务端自定义枪包下发**：见 §4.34 二，`GunPackSync` 未移植。

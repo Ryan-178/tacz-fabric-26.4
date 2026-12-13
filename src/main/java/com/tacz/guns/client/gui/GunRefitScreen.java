@@ -18,10 +18,26 @@ import java.util.List;
  * 改装台界面。
  *
  * <p>左边是枪的六个附件槽（瞄具/枪口/枪托/握把/激光/扩容弹匣），右边是背包里能装上去的配件。
- * 点槽位卸载，点配件安装。第一版直接在本地改 {@link ItemStack} —— 单人游戏立刻生效；
- * 多人环境的服务端校验需要配套的改装网络消息（下一批补），那之前只建议在单人使用。</p>
+ * 点槽位卸载，点配件安装。所有改动都通过 {@code ClientMessageRefitGun} /
+ * {@code ClientMessageUnloadAttachment} 交给服务端执行，客户端不直接改 {@link ItemStack}，
+ * 所以多人服下也有完整的服务端校验。</p>
  */
 public class GunRefitScreen extends Screen {
+    /** 服务端说配件变了；界面在下一帧自己重读槽位。 */
+    private static volatile boolean REFRESH_PENDING = false;
+
+    /** 由 {@code ServerMessageRefreshRefitScreen} 调用。 */
+    public static void requestRefresh() {
+        REFRESH_PENDING = true;
+    }
+
+    /** 界面每帧取一次，取完清零。 */
+    public static boolean consumeRefresh() {
+        boolean pending = REFRESH_PENDING;
+        REFRESH_PENDING = false;
+        return pending;
+    }
+
     private static final AttachmentType[] TYPES = {
             AttachmentType.SCOPE, AttachmentType.MUZZLE, AttachmentType.STOCK,
             AttachmentType.GRIP, AttachmentType.LASER, AttachmentType.EXTENDED_MAG
@@ -37,6 +53,9 @@ public class GunRefitScreen extends Screen {
 
     private int left;
     private int top;
+    /** 发出请求后等待服务端回包，期间每隔几帧重建一次点击区域。 */
+    private int refreshPending = 0;
+
     private final List<int[]> slotBoxes = new ArrayList<>();
     private final List<Integer> slotInventoryIndexes = new ArrayList<>();
 
@@ -94,6 +113,12 @@ public class GunRefitScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        if (consumeRefresh() || refreshPending > 0) {
+            if (refreshPending > 0) {
+                refreshPending--;
+            }
+            rebuildSlotBoxes();
+        }
         graphics.fill(this.left - 2, this.top - 2,
                 this.left + 322, this.top + 202, BORDER);
         graphics.fill(this.left, this.top, this.left + 320, this.top + 200, BG);
@@ -152,12 +177,10 @@ public class GunRefitScreen extends Screen {
             if (invIndex < 0) {
                 AttachmentType type = TYPES[-1 - invIndex];
                 if (!iGun.getAttachment(gun, type).isEmpty()) {
-                    ItemStack removed = iGun.getAttachment(gun, type).copy();
-                    iGun.unloadAttachment(gun, type);
-                    if (this.minecraft.player != null && !this.minecraft.player.getInventory().add(removed)) {
-                        this.minecraft.player.drop(removed, false, net.minecraft.util.Prediction.SERVER_ONLY);
-                    }
-                    rebuildSlotBoxes();
+                    // 交给服务端卸，客户端只发请求。
+                    com.tacz.guns.network.NetworkHandler.sendToServer(
+                            new com.tacz.guns.network.message.ClientMessageUnloadAttachment(type));
+                    refreshPending = 4;
                 }
                 return true;
             }
@@ -171,20 +194,11 @@ public class GunRefitScreen extends Screen {
             if (!iGun.allowAttachment(gun, attachment)) {
                 return true;
             }
-            // 先卸下同类型旧件，再装新的。
+            // 同类型旧件的替换由服务端在 ClientMessageRefitGun 里完成。
             AttachmentType type = ((IAttachment) attachment.getItem()).getType(attachment);
-            ItemStack old = iGun.getAttachment(gun, type);
-            if (!old.isEmpty()) {
-                ItemStack removed = old.copy();
-                iGun.unloadAttachment(gun, type);
-                if (!this.minecraft.player.getInventory().add(removed)) {
-                    this.minecraft.player.drop(removed, false, net.minecraft.util.Prediction.SERVER_ONLY);
-                }
-            }
-            ItemStack single = attachment.copyWithCount(1);
-            attachment.shrink(1);
-            iGun.installAttachment(gun, single);
-            rebuildSlotBoxes();
+            com.tacz.guns.network.NetworkHandler.sendToServer(new com.tacz.guns.network.message.ClientMessageRefitGun(
+                    invIndex, this.minecraft.player.getInventory().getSelectedSlot(), type));
+            refreshPending = 4;
             return true;
         }
         return super.mouseClicked(event, doubleClick);

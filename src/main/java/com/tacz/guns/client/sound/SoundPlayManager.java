@@ -145,6 +145,31 @@ public final class SoundPlayManager {
         play(entity, display, SoundManager.MELEE_PUSH, 1.0F, 1.0F);
     }
 
+    /**
+     * 播放别的玩家开枪时收到的那一条声音。
+     *
+     * <p>音效 id 按「显示文件 id 的路径 + 音效名」拼出来：显示文件是
+     * {@code tacz:ak47}，音效名是 {@code shoot}，则资源是
+     * {@code assets/tacz/sounds/ak47/shoot.ogg}。</p>
+     */
+    public static void playMessageSound(com.tacz.guns.network.message.ServerMessageSound message) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        Entity entity = level.getEntity(message.getEntityId());
+        if (entity == null || entity.isSilent()) {
+            return;
+        }
+        Identifier displayId = message.getGunDisplayId();
+        String name = message.getSoundName();
+        Identifier soundId = Identifier.fromNamespaceAndPath(displayId.getNamespace(),
+                displayId.getPath() + "/" + name);
+        GunSoundInstance instance = new GunSoundInstance(soundId, net.minecraft.sounds.SoundSource.PLAYERS,
+                message.getVolume(), message.getPitch(), entity, message.getDistance(), false);
+        net.minecraft.client.Minecraft.getInstance().getSoundManager().play(instance);
+    }
+
     public static void playUnloadSound(Entity entity, GunDisplayInstance display) {
         play(entity, display, SoundManager.UNLOAD_SOUND, 1.0F, 1.0F);
     }
