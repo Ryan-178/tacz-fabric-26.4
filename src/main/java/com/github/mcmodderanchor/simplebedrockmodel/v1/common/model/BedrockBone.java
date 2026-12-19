@@ -96,14 +96,24 @@ public class BedrockBone {
         return new BoneTransform(index, new Vector3f(x, y, z), new ZYXRotationView(rotation), new Vector3f(xScale, yScale, zScale));
     }
 
+    /**
+     * 当前骨骼在模型空间里的变换矩阵（与 {@link #translateAndRotateAndScale} 的渲染顺序一致）。
+     *
+     * <p>渲染时是从根往叶逐级「平移 → 旋转 → 缩放」右乘，所以这里也必须<b>先收集整条父链、
+     * 再从根往叶同序右乘</b>。旧实现从叶往根乘、且把缩放/旋转/平移的先后写反了：
+     * 算出来的挂点会累积成一个完全不对的位置（实测瞄具被推到离枪一米开外）。</p>
+     */
     public Matrix4f getGlobalTransform() {
+        java.util.List<BedrockBone> chain = new java.util.ArrayList<>();
+        for (BedrockBone bone = this; bone != null; bone = bone.parent) {
+            chain.add(bone);
+        }
         Matrix4f matrix = new Matrix4f();
-        BedrockBone bone = this;
-        while (bone != null) {
-            matrix.scaleLocal(bone.xScale, bone.yScale, bone.zScale);
-            matrix.rotateLocal(bone.rotation);
-            matrix.translateLocal(bone.x / 16.0F, bone.y / 16.0F, bone.z / 16.0F);
-            bone = bone.parent;
+        for (int i = chain.size() - 1; i >= 0; i--) {
+            BedrockBone bone = chain.get(i);
+            matrix.translate(bone.x / 16.0F, bone.y / 16.0F, bone.z / 16.0F);
+            matrix.rotate(bone.rotation);
+            matrix.scale(bone.xScale, bone.yScale, bone.zScale);
         }
         return matrix;
     }

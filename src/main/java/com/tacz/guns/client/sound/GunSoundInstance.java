@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.ConstantFloat;
 import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * 枪械音效实例。
@@ -28,6 +29,8 @@ public class GunSoundInstance extends AbstractSoundInstance {
     private final Identifier soundId;
     private final int attenuationDistance;
     private final boolean canPlay;
+    @Nullable
+    private final Entity followEntity;
 
     public GunSoundInstance(Identifier soundId, SoundSource source, float volume, float pitch,
                             Entity entity, int distance, boolean relative) {
@@ -39,6 +42,7 @@ public class GunSoundInstance extends AbstractSoundInstance {
         this.volume = volume;
         this.pitch = pitch;
         this.canPlay = entity == null || !entity.isSilent();
+        this.followEntity = relative ? null : entity;
         double px = relative ? 0.0D : (entity == null ? 0.0D : entity.getX());
         double py = relative ? 0.0D : (entity == null ? 0.0D : entity.getY());
         double pz = relative ? 0.0D : (entity == null ? 0.0D : entity.getZ());
@@ -83,5 +87,14 @@ public class GunSoundInstance extends AbstractSoundInstance {
 
     public Identifier getSoundId() {
         return soundId;
+    }
+
+    /** 每 tick 把发声点同步到实体位置：移动中换弹/连发的循环音才会跟着人走。 */
+    public void followEntity() {
+        if (this.followEntity != null && this.followEntity.isAlive()) {
+            this.x = this.followEntity.getX();
+            this.y = this.followEntity.getY();
+            this.z = this.followEntity.getZ();
+        }
     }
 }

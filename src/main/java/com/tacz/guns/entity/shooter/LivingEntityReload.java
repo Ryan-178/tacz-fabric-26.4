@@ -82,6 +82,7 @@ public class LivingEntityReload {
             data.reloadTimestamp = GunTime.nowMillis();
             // 调用枪械逻辑
             if (!gunItem.startReload(data, currentGunItem, shooter)) {
+                com.tacz.guns.GunMod.LOGGER.debug("[TACZ] startReload 被枪械自身拒绝，状态未切换");
                 data.reloadStateType = ReloadState.StateType.NOT_RELOADING;
                 data.reloadTimestamp = -1;
             } else if (gunIndex.getGunData().isForceAimExitOnReload()) {
@@ -121,6 +122,8 @@ public class LivingEntityReload {
                     && !result.getStateType().isReloading() && !currentGunItem.isEmpty();
         }
         // 将 tick 的结果保存到 data holder
+        if (!result.getStateType().isReloading() || finishedReload) {
+        }
         data.reloadStateType = result.getStateType();
         if (!result.getStateType().isReloading()) {
             data.reloadTimestamp = -1;

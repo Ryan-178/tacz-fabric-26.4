@@ -34,6 +34,13 @@ public final class SoundPlayManager {
     private static final int DEFAULT_DISTANCE = 64;
 
     /** key = 显示文件 + 音效键，值 = 正在播的实例（先进先出）。 */
+    /** 音效文件是否存在；不存在的不进播放队列，避免每次换弹都去读一个 404 资源。 */
+    private static final Map<Identifier, Boolean> EXISTS_CACHE = new HashMap<>();
+    private static final java.util.Set<Identifier> WARNED = new java.util.HashSet<>();
+
+    /** 空仓音节流：按住扳机时不反复播放，松开后才重置（对齐上游 DRY_SOUND_TRACK）。 */
+    private static boolean DRY_SOUND_TRACK = true;
+
     private static final Map<String, ArrayDeque<GunSoundInstance>> TRACKED = new HashMap<>();
     private static final List<GunSoundInstance> ALL = new ArrayList<>();
 
@@ -48,6 +55,9 @@ public final class SoundPlayManager {
         if (data == null || entity == null || Minecraft.getInstance().level == null) {
             return null;
         }
+        if (!soundFileExists(data.getSound())) {
+            return null;
+        }
         RandomSource random = entity.level().getRandom();
         float resolvedVolume = data.resolveVolume(random, volume);
         float resolvedPitch = data.resolvePitch(random, pitch);
@@ -60,16 +70,53 @@ public final class SoundPlayManager {
 
     @Nullable
     public static GunSoundInstance playSound(Entity entity, @Nullable Identifier soundId, float volume, float pitch) {
-        if (soundId == null) {
+        if (soundId == null || !soundFileExists(soundId)) {
             return null;
         }
         return playSound(entity, SoundData.of(soundId), volume, pitch, DEFAULT_DISTANCE, false);
     }
 
+    /**
+     * 枪包的音效文件是不是真的在资源包里。
+     *
+     * <p>枪包动画里的 {@code sound_effects} 有一批没写命名空间、也没有对应文件的条目
+     * （原包里就缺），直接播会让 SoundEngine 反复尝试加载不存在的 ogg，日志刷屏。</p>
+     */
+    private static boolean soundFileExists(Identifier soundId) {
+        Boolean cached = EXISTS_CACHE.get(soundId);
+        if (cached != null) {
+            return cached;
+        }
+        boolean exists = false;
+        try {
+            net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+            if (minecraft.getResourceManager() != null) {
+                Identifier file = Identifier.fromNamespaceAndPath(soundId.getNamespace(),
+                        "sounds/" + soundId.getPath() + ".ogg");
+                exists = minecraft.getResourceManager().getResource(file).isPresent();
+            }
+        } catch (RuntimeException ignored) {
+            // 资源管理器还没起来时按不存在处理，不阻塞播放逻辑。
+        }
+        EXISTS_CACHE.put(soundId, exists);
+        if (!exists && WARNED.add(soundId)) {
+            com.tacz.guns.GunMod.LOGGER.debug("枪包音效缺失，跳过播放: {}", soundId);
+        }
+        return exists;
+    }
+
     // ---------------------------------------------------------------- 单发音效
 
     public static void playDryFireSound(Entity entity, GunDisplayInstance display) {
-        play(entity, display, SoundManager.DRY_FIRE_SOUND, 1.0F, 1.0F);
+        if (DRY_SOUND_TRACK) {
+            DRY_SOUND_TRACK = false;
+            play(entity, display, SoundManager.DRY_FIRE_SOUND, 1.0F, 0.9F + entity.getRandom().nextFloat() * 0.125F);
+        }
+    }
+
+    /** 只有松开鼠标时，才会重置空仓音。 */
+    public static void resetDryFireSound() {
+        DRY_SOUND_TRACK = true;
     }
 
     public static void playShootSound(Entity entity, GunDisplayInstance display, GunData gunData) {
@@ -143,6 +190,24 @@ public final class SoundPlayManager {
 
     public static void playMeleePushSound(Entity entity, GunDisplayInstance display) {
         play(entity, display, SoundManager.MELEE_PUSH, 1.0F, 1.0F);
+    }
+
+    /** 命中反馈音：爆头播 {@code head_hit}，普通命中播 {@code flesh_hit}。 */
+    public static void playHitSound(Entity entity, GunDisplayInstance display, boolean headshot) {
+        playLocal(entity, display, headshot ? SoundManager.HEAD_HIT_SOUND : SoundManager.FLESH_HIT_SOUND);
+    }
+
+    /** 击杀反馈音：{@code kill}。 */
+    public static void playKillSound(Entity entity, GunDisplayInstance display) {
+        playLocal(entity, display, SoundManager.KILL_SOUND);
+    }
+
+    /** 命中/击杀反馈是给自己听的，按「相对本地玩家」播，不做距离衰减。 */
+    private static void playLocal(Entity entity, @Nullable GunDisplayInstance display, String key) {
+        if (display == null) {
+            return;
+        }
+        playSound(entity, display.getSound(key), 1.0F, 1.0F, DEFAULT_DISTANCE, true);
     }
 
     /**
@@ -238,6 +303,8 @@ public final class SoundPlayManager {
     public static void clear() {
         ALL.clear();
         TRACKED.clear();
+        EXISTS_CACHE.clear();
+        WARNED.clear();
     }
 
     private static void track(GunDisplayInstance display, String key, @Nullable GunSoundInstance instance) {
@@ -261,5 +328,21 @@ public final class SoundPlayManager {
         } catch (RuntimeException ignored) {
             // 声音已经自然结束的情况。
         }
+    }
+
+    /** 每 tick 刷新正在播放的枪声位置（跟随射手实体）。 */
+    public static void tickAll() {
+        synchronized (ALL) {
+            ALL.removeIf(instance -> !Minecraft.getInstance().getSoundManager().isActive(instance));
+            for (GunSoundInstance instance : ALL) {
+                instance.followEntity();
+            }
+        }
+    }
+
+    /** 资源重载后清空音效文件存在性缓存。 */
+    public static void clearCaches() {
+        EXISTS_CACHE.clear();
+        WARNED.clear();
     }
 }

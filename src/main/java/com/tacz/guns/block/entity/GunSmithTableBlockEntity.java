@@ -93,4 +93,14 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
         this.saveAdditional(out);
         return out.buildResult();
     }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder builder) {
+        super.collectImplicitComponents(builder);
+        if (this.id != null) {
+            CompoundTag tag = new CompoundTag();
+            tag.putString(ID_TAG, this.id.toString());
+            builder.set(com.tacz.guns.fabric.port.StackData.GUN_DATA, tag);
+        }
+    }
 }

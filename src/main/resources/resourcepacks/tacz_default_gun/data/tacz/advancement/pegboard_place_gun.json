@@ -1,0 +1,31 @@
+{
+  "parent": "tacz:arms_exhibition",
+  "display": {
+    "icon": {
+      "id": "tacz:gun_pegboard"
+    },
+    "title": {
+      "translate": "advancement.tacz.pegboard_place_gun.title"
+    },
+    "description": {
+      "translate": "advancement.tacz.pegboard_place_gun.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "dye": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipes": "tacz:gun_pegboard_dye"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "dye"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

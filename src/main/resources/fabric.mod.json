@@ -5,9 +5,11 @@
   "name": "Timeless & Classics Guns: Zero (Fabric 26.4 port)",
   "description": "Timeless & Classics Guns: Zero，从 Minecraft 1.20.1 Forge 整体迁移到 26.4 Fabric。含 70 把枪 / 25 种弹药 / 128 个配件的内置枪包、合成与改装台、第一人称枪模与骨骼动画、17 条网络消息（含枪包同步）。上游作者：TACZ Dev Team，GPL-3.0。",
   "authors": [
-    "TACZ Dev Team (upstream)"
+    "TACZ Dev Team (upstream)",
+    "Ryan-178 (Fabric 26.4 port)"
   ],
   "license": "GPL-3.0",
+  "icon": "assets/tacz/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": [
@@ -31,7 +33,7 @@
     "jei": ">=32.3.0"
   },
   "contact": {
-    "homepage": "https://github.com/MCModderAnchor/TACZ",
-    "sources": "https://github.com/MCModderAnchor/TACZ"
+    "homepage": "https://github.com/Ryan-178/tacz-fabric-26.4",
+    "sources": "https://github.com/Ryan-178/tacz-fabric-26.4"
   }
 }

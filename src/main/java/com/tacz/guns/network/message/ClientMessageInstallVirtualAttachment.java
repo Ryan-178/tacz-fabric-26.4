@@ -65,11 +65,13 @@ public class ClientMessageInstallVirtualAttachment {
                         && inventory.getFreeSlot() == -1) {
                     return;
                 }
+                ItemStack beforeRefit = gunItem.copy();
                 VirtualOemAttachment.mark(virtualAttachment);
                 iGun.installAttachment(gunItem, virtualAttachment);
                 if (!oldAttachment.isEmpty() && !VirtualOemAttachment.isMarked(oldAttachment)) {
                     inventory.add(oldAttachment);
                 }
+                com.tacz.guns.advancement.GunRefitTrigger.INSTANCE.trigger(player, beforeRefit, gunItem);
                 player.inventoryMenu.broadcastChanges();
                 NetworkHandler.sendToClientPlayer(new ServerMessageRefreshRefitScreen(), player);
             });

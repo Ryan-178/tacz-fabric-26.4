@@ -58,6 +58,9 @@ public class LivingEntityCrawl {
         data.isCrawling = crawling;
         // 只在 TACZ 的趴下状态变化时设置或清除一次，不持续写入姿态。
         if (shooter instanceof Player player) {
+            if (player instanceof com.tacz.guns.api.entity.CrawlPoseHolder holder) {
+                holder.tacz$setCrawlingPose(crawling);
+            }
             if (crawling || player.getPose() == Pose.SWIMMING) {
                 player.setPose(crawling ? Pose.SWIMMING : Pose.STANDING);
             }

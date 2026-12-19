@@ -24,7 +24,7 @@ public final class GunHudOverlay implements HudElement {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
+        if (minecraft.player == null || !com.tacz.guns.config.client.RenderConfig.GUN_HUD_ENABLE.get()) {
             return;
         }
         ItemStack stack = minecraft.player.getMainHandItem();
@@ -39,6 +39,9 @@ public final class GunHudOverlay implements HudElement {
         int x = graphics.guiWidth() - width - MARGIN_RIGHT;
         int y = graphics.guiHeight() - MARGIN_BOTTOM;
         graphics.text(font, text, x, y, inMag <= 0 ? COLOR_EMPTY : COLOR_NORMAL, true);
+        // 枪名显示在弹药数字上方（对应上游 HUD 的枪械名称行）。
+        String gunName = stack.getHoverName().getString();
+        graphics.text(font, gunName, x + width - font.width(gunName), y - 11, 0xFFB0B0B0, true);
     }
 
     /** 弹药 HUD 的注册入口。 */

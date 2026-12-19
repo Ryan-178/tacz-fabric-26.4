@@ -41,10 +41,12 @@ public class ClientMessageUnloadAttachment {
                 if (removed.isEmpty()) {
                     return;
                 }
+                ItemStack beforeRefit = gunItem.copy();
                 iGun.unloadAttachment(gunItem, message.attachmentType);
                 if (!player.getInventory().add(removed)) {
                     player.drop(removed, false, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
+                com.tacz.guns.advancement.GunRefitTrigger.INSTANCE.trigger(player, beforeRefit, gunItem);
                 player.inventoryMenu.broadcastChanges();
                 NetworkHandler.sendToClientPlayer(new ServerMessageRefreshRefitScreen(), player);
             });

@@ -39,6 +39,18 @@ public class CommonDataManager<T> extends JsonDataManager<T> implements INetwork
         this.networkCache = builder.build();
     }
 
+    /**
+     * 用指定资源管理器立即重载一次（同步）。
+     *
+     * <p>给客户端兜底用：标题界面上 {@code SERVER_DATA} 资源管理器还不存在，
+     * 枪包索引一个都没加载，创造栏就会是空的。把 {@code index/**} 同时放进
+     * {@code assets/}，就能用客户端资源管理器先建起索引。</p>
+     */
+    public void reloadFrom(ResourceManager resourceManager) {
+        Map<Identifier, JsonElement> map = prepare(resourceManager, null);
+        apply(map, resourceManager, null);
+    }
+
     public void clear() {
         this.dataMap.clear();
     }

@@ -36,7 +36,7 @@ public class PackConvertor {
     }
 
     public static void convert(CommandSourceStack source) {
-        Path resourcePacksPath = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("tacz");
+        Path resourcePacksPath = FOLDER;
         File folder = resourcePacksPath.toFile();
         if (!folder.isDirectory()) {
             try {
@@ -89,7 +89,7 @@ public class PackConvertor {
             }
             watch.stop();
             double time = watch.getTime(TimeUnit.MICROSECONDS) / 1000.0;
-            msg(source, Component.translatable("message.tacz.converter.finish", time, cnt, skip, error));
+            msg(source, Component.translatable("message.tacz.converter.finish", String.valueOf(time), String.valueOf(cnt), String.valueOf(skip), String.valueOf(error)));
             GunMod.LOGGER.info("Convert finished! Total time: {} ms. Success : {}. Skipped {}. Failed: {}. Restart the game to load new packs!",
                     time, cnt, skip, error);
         }
@@ -151,7 +151,7 @@ public class PackConvertor {
             if (matcher.find()) {
                 String namespace = matcher.group(1);
                 String path = matcher.group(2);
-                String newPath = "data/" + namespace + "/recipes/" + path;
+                String newPath = "assets/" + namespace + "/recipes/" + path;
 
                 try (InputStream stream = oldPack.getInputStream(entry)) {
                     JsonObject object = GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), JsonObject.class);
@@ -315,7 +315,7 @@ public class PackConvertor {
         }
 
         public void convert() throws FileAlreadyExistsException {
-            Path newPath = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("tacz");
+            Path newPath = FOLDER;
             String newName = file.getName().replace(".zip", "") + "_converted.zip";
             File newFile = new File(newPath.toFile(), newName);
 

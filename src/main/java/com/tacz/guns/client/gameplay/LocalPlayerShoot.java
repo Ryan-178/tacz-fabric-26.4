@@ -335,7 +335,14 @@ public class LocalPlayerShoot {
                     } else {
                         SoundPlayManager.playShootSound(player, display, gunData);
                     }
-                    com.tacz.guns.client.particle.MuzzleFlashHelper.spawn(player, display);
+                    // 枪口火光：本机第一人称按「本机时间戳」画，同时按实体记一份给 F5 第三人称用。
+                    com.tacz.guns.client.render.GunMuzzleFlash.onShoot();
+                    com.tacz.guns.client.render.GunMuzzleFlash.onEntityShoot(player);
+                    com.tacz.guns.client.particle.GunMuzzleSmoke.spawn(player, useSilenceSound);
+                    // 抛出一枚弹壳（走枪包 display.shell 的物理参数，弹药 display 的弹壳模型/贴图）。
+                    com.tacz.guns.client.render.GunShellRenderer.eject(display);
+                    // 开火准星扩散一下。
+                    com.tacz.guns.client.gui.overlay.ClientHitFeedback.onShoot();
                     com.tacz.guns.client.render.GunFirstPersonRenderer.kick(0.022F);
                     TaczEventBus.post(new GunFirePostEvent(player, mainHandItem, LogicalSide.CLIENT));
                 }

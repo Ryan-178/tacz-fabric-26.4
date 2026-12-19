@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "#forge:ingots/iron",
+    "G": "#forge:glass"
+  },
+  "pattern": [
+    "III",
+    "IGI",
+    "III"
+  ],
+  "result": {
+    "id": "tacz:gun_display_case",
+    "count": 4
+  }
+}

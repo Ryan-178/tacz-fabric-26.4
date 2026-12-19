@@ -4,6 +4,7 @@ import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.fabric.network.PacketContext;
+import com.tacz.guns.network.NetworkHandler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,6 +22,14 @@ public class ClientMessageLaserColor {
     private int gunSlotIndex = -1;
 
     private ClientMessageLaserColor() {
+    }
+
+    public ClientMessageLaserColor(ItemStack gun, int gunSlotIndex, AttachmentType type, int color) {
+        IGun iGun = IGun.getIGunOrNull(gun);
+        if (iGun != null && type != null) {
+            this.colorMap.put(type, color);
+            this.gunSlotIndex = gunSlotIndex;
+        }
     }
 
     public ClientMessageLaserColor(ItemStack gun, int gunSlotIndex) {
@@ -85,11 +94,15 @@ public class ClientMessageLaserColor {
                     IAttachment iAttachment = IAttachment.getIAttachmentOrNull(attachment);
                     if (iAttachment != null) {
                         iAttachment.setLaserColor(attachment, entry.getValue());
+                        // getAttachment 返回的是反序列化出来的快照，改完必须写回枪的数据组件才会生效。
+                        iGun.installAttachment(gunItem, attachment);
                     }
                 }
                 if (message.applyGunColor) {
                     iGun.setLaserColor(gunItem, message.gunColor);
                 }
+                player.inventoryMenu.broadcastChanges();
+                NetworkHandler.sendToClientPlayer(new ServerMessageRefreshRefitScreen(), player);
             });
         }
         context.setPacketHandled(true);

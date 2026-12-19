@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": "#minecraft:logs",
+    "I": "#forge:ingots/iron",
+    "B": "minecraft:iron_block"
+  },
+  "pattern": [
+    "LLL",
+    "IBI",
+    "I I"
+  ],
+  "result": {
+    "id": "tacz:gun_smith_table"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "#forge:ingots/copper",
+    "I": "#forge:ingots/iron",
+    "B": "tacz:ammo_box"
+  },
+  "pattern": [
+    "CC",
+    "IB"
+  ],
+  "result": {
+    "id": "tacz:workbench_a",
+    "components": {
+      "tacz:gun_data": {
+        "BlockId": "tacz:ammo_workbench"
+      }
+    }
+  }
+}

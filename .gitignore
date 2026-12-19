@@ -2,3 +2,15 @@ build/
 .gradle/
 run/
 *.jar
+
+# 本地开发 / 运行期生成物（仅仓库根目录）
+/config/
+/data/
+/defaultconfigs/
+/downloads/
+/logs/
+/mods/
+/saves/
+/resourcepacks/
+/options.txt
+/.fabric/

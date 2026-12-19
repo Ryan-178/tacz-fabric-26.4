@@ -65,7 +65,6 @@ public class LivingEntityShoot {
             // 判断射击是否正在冷却
             long coolDown = getShootCoolDown(timestamp);
             if (coolDown == -1) {
-                // 一般来说不太可能为 -1，原因未知
                 return ShootResult.UNKNOWN_FAIL;
             }
             if (coolDown > 0) {

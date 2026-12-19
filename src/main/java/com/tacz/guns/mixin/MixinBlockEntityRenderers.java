@@ -1,6 +1,10 @@
 package com.tacz.guns.mixin;
 
 import com.tacz.guns.client.render.BedrockBlockEntityRenderer;
+import com.tacz.guns.client.render.block.GunDisplayCaseRenderer;
+import com.tacz.guns.client.render.block.GunPegboardRenderer;
+import com.tacz.guns.client.render.block.StatueRenderer;
+import com.tacz.guns.client.render.block.TargetRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
@@ -42,8 +46,10 @@ public abstract class MixinBlockEntityRenderers {
         Map<BlockEntityType<?>, BlockEntityRenderer<?, ?>> mutable = new HashMap<>(original);
         boolean changed = false;
         changed |= putRenderer(mutable, "gun_smith_table", "block/gun_smith_table");
-        changed |= putRenderer(mutable, "attachment_workbench", "block/attachment_workbench");
-        changed |= putRenderer(mutable, "ammo_workbench", "block/ammo_workbench");
+        changed |= putDirect(mutable, "statue", new StatueRenderer());
+        changed |= putDirect(mutable, "target", new TargetRenderer());
+        changed |= putDirect(mutable, "gun_display_case", new GunDisplayCaseRenderer());
+        changed |= putDirect(mutable, "gun_pegboard", new GunPegboardRenderer());
         if (changed) {
             cir.setReturnValue(mutable);
         }
@@ -53,6 +59,18 @@ public abstract class MixinBlockEntityRenderers {
      * 注意：方块实体类型的 id 与模型 id 不是一回事。BE 叫 {@code tacz:gun_smith_table}，
      * 模型在 {@code geo_models/block/gun_smith_table.json}，即 {@code tacz:block/gun_smith_table}。
      */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static boolean putDirect(Map<BlockEntityType<?>, BlockEntityRenderer<?, ?>> renderers,
+                                     String blockEntityId, BlockEntityRenderer<?, ?> renderer) {
+        BlockEntityType<?> type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(
+                Identifier.fromNamespaceAndPath("tacz", blockEntityId));
+        if (type == null) {
+            return false;
+        }
+        renderers.put(type, (BlockEntityRenderer) renderer);
+        return true;
+    }
+
     private static boolean putRenderer(Map<BlockEntityType<?>, BlockEntityRenderer<?, ?>> renderers,
                                        String blockEntityId, String modelPath) {
         BlockEntityType<?> type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(

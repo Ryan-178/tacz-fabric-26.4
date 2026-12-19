@@ -100,6 +100,60 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         listeners.forEach(register);
     }
 
+    /**
+     * 客户端兜底：用客户端资源管理器（{@code assets/}）重建索引。
+     *
+     * @return 是否真的读到了枪
+     */
+    public static boolean reloadFromClient(net.minecraft.server.packs.resources.ResourceManager rm) {
+        CommonAssetsManager self = INSTANCE;
+        if (self == null) {
+            return false;
+        }
+        return self.reloadFromClient0(rm);
+    }
+
+    private boolean reloadFromClient0(net.minecraft.server.packs.resources.ResourceManager rm) {
+        if (rm == null || gunIndex == null) {
+            return false;
+        }
+        // index 依赖 data（枪的 index 里写着 data 文件 id），必须先把 data 读进来。
+        if (gunData != null) {
+            gunData.reloadFrom(rm);
+        }
+        if (attachmentData != null) {
+            attachmentData.reloadFrom(rm);
+        }
+        if (attachmentVariantData != null) {
+            attachmentVariantData.reloadFrom(rm);
+        }
+        if (slotAdapterData != null) {
+            slotAdapterData.reloadFrom(rm);
+        }
+        if (blockData != null) {
+            blockData.reloadFrom(rm);
+        }
+        // 枪的 index 里引用的逻辑脚本必须在解析 index 之前就位，否则脚本字段会被判为 null。
+        scriptManager.reloadFrom(rm);
+        gunIndex.reloadFrom(rm);
+        if (ammoIndex != null) {
+            ammoIndex.reloadFrom(rm);
+        }
+        if (attachmentIndex != null) {
+            attachmentIndex.reloadFrom(rm);
+        }
+        if (attachmentVariantIndex != null) {
+            attachmentVariantIndex.reloadFrom(rm);
+        }
+        if (slotAdapterIndex != null) {
+            slotAdapterIndex.reloadFrom(rm);
+        }
+        if (blockIndex != null) {
+            blockIndex.reloadFrom(rm);
+        }
+        return !gunIndex.getAllData().isEmpty();
+    }
+
     private <T extends INetworkCacheReloadListener> T register(T listener) {
         listeners.add(listener);
         return listener;
@@ -357,6 +411,8 @@ public class CommonAssetsManager implements ICommonResourceProvider {
 
         // 工作台配方与枪包资源同源（都在 data 包），单独挂一个监听器便于客户端复用。
         helper.registerReloadListener(new com.tacz.guns.crafting.RecipeReloadListener("recipes_server"));
+        // 枪包战利品注入（data/<ns>/tacz_loot_injectors）。
+        helper.registerReloadListener(new com.tacz.guns.loot.LootInjectionManager());
 
         helper.registerReloadListener(new net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener() {
             @Override

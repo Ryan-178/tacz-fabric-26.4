@@ -80,6 +80,11 @@ public class LocalPlayerCrawl {
             return;
         }
         isCrawling = crawling;
+        // 26.4 没有 forcedPose：把匍匐标记写到 Player 上，由 MixinPlayerCrawlPose 在
+        // updatePlayerPose 里保持 Pose.SWIMMING（否则原版每 tick 都会把姿态改回站姿）。
+        if (player instanceof com.tacz.guns.api.entity.CrawlPoseHolder holder) {
+            holder.tacz$setCrawlingPose(crawling);
+        }
         // 趴下状态变化时设置或清除一次
         if (crawling || player.getPose() == Pose.SWIMMING) {
             // 26.4 移除了 setForcedPose，改为直接设置 pose（服务端会同步）

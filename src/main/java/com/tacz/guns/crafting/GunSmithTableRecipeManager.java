@@ -23,7 +23,7 @@ import java.util.Map;
 /**
  * 工作台配方表。
  *
- * <p>数据源是枪包的 {@code data/tacz/recipes/**}{@code /*.json}。服务端与客户端各加载一份：
+ * <p>数据源是 {@code assets/tacz/recipes/**}{@code /*.json}（26.4 转换后的工作台配方）。服务端与客户端各加载一份：
  * 服务端负责校验与扣材料，客户端负责把配方列表画出来。</p>
  */
 public final class GunSmithTableRecipeManager {
@@ -67,8 +67,20 @@ public final class GunSmithTableRecipeManager {
     /** 从资源管理器重新加载全部配方。 */
     public static void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
         Map<Identifier, GunSmithTableRecipe> loaded = new LinkedHashMap<>();
-        Map<Identifier, Resource> files = resources.listResources("recipes",
-                id -> id.getPath().endsWith(".json"));
+        // 客户端 ResourceManager 只暴露 assets，服务端只暴露 data。两端各存一份同内容文件：
+        // 客户端从 assets/<ns>/recipes 读取；服务端从 data/<ns>/gun_smith_recipes 读取，
+        // 并把 id 前缀归一化回 recipes/，保证客户端点选的配方 id 在服务端 byId 能命中。
+        java.util.Map<Identifier, Resource> files = new LinkedHashMap<>();
+        files.putAll(resources.listResources("recipes", id -> id.getPath().endsWith(".json")));
+        for (Map.Entry<Identifier, Resource> entry : resources.listResources("gun_smith_recipes",
+                id -> id.getPath().endsWith(".json")).entrySet()) {
+            Identifier raw = entry.getKey();
+            String path = raw.getPath();
+            if (path.startsWith("gun_smith_recipes/")) {
+                path = "recipes/" + path.substring("gun_smith_recipes/".length());
+            }
+            files.putIfAbsent(Identifier.fromNamespaceAndPath(raw.getNamespace(), path), entry.getValue());
+        }
         for (Map.Entry<Identifier, Resource> entry : files.entrySet()) {
             try (BufferedReader reader = entry.getValue().openAsReader()) {
                 JsonObject json = GsonUtil.CLIENT_GSON.fromJson(reader, JsonObject.class);
@@ -109,16 +121,41 @@ public final class GunSmithTableRecipeManager {
         }
         JsonObject resultJson = json.getAsJsonObject("result");
         String type = resultJson.has("type") ? resultJson.get("type").getAsString() : "";
-        Identifier resultId = resultJson.has("id")
-                ? Identifier.tryParse(resultJson.get("id").getAsString()) : null;
+        Identifier resultId = null;
+        // 新格式（枪/弹/配件）：result.id；原版物品：result.item（字符串或带 components 的对象）。
+        if (resultJson.has("id") && resultJson.get("id").isJsonPrimitive()) {
+            resultId = Identifier.tryParse(resultJson.get("id").getAsString());
+        } else if (resultJson.has("item")) {
+            JsonElement itemElement = resultJson.get("item");
+            if (itemElement.isJsonPrimitive()) {
+                resultId = Identifier.tryParse(itemElement.getAsString());
+            } else if (itemElement.isJsonObject()) {
+                JsonObject itemObject = itemElement.getAsJsonObject();
+                if (itemObject.has("item")) {
+                    resultId = Identifier.tryParse(itemObject.get("item").getAsString());
+                }
+            }
+            if (type.isEmpty()) {
+                type = "item";
+            }
+        }
         int resultCount = resultJson.has("count") ? resultJson.get("count").getAsInt() : 1;
         Identifier group = resultJson.has("group")
                 ? Identifier.tryParse(resultJson.get("group").getAsString()) : null;
         if (resultId == null) {
             return null;
         }
+        JsonElement componentsJson = null;
+        if (resultJson.has("components")) {
+            componentsJson = resultJson.get("components");
+        } else if (resultJson.has("item") && resultJson.get("item").isJsonObject()) {
+            JsonObject itemObject = resultJson.getAsJsonObject("item");
+            if (itemObject.has("components")) {
+                componentsJson = itemObject.get("components");
+            }
+        }
         return new GunSmithTableRecipe(fileId, List.copyOf(materials),
-                new TableResult(type, resultId, resultCount, group));
+                new TableResult(type, resultId, resultCount, group, TableResult.parseComponents(componentsJson)));
     }
 
     private static TableMaterial parseMaterial(JsonElement itemJson, int count) {

@@ -69,7 +69,7 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
             double dis = this.position().distanceTo(sourceEntity.position());
             player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", String.format("%.1f", damage), String.format("%.2f", dis)));
             if (player instanceof ServerPlayer sp) {
-                TargetHitTrigger.trigger(sp);
+                TargetHitTrigger.INSTANCE.trigger(sp, dis);
             }
             // 原版的声音传播距离由 volume 决定
             // 当声音大于 1 时，距离为 = 16 * volume

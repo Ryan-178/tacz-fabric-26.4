@@ -350,8 +350,9 @@ public interface GunItemDataAccessor extends IGun {
             float[] zooms = TimelessAPI.getClientAttachmentVariantIndex(getAttachment(gunItem, AttachmentType.SCOPE))
                     .map(ClientAttachmentVariantIndex::getZoom)
                     .orElseGet(() -> TimelessAPI.getClientAttachmentIndex(resolvedScopeId).map(ClientAttachmentIndex::getZoom).orElse(null));
-            if (zooms != null) {
-                zoom = zooms[zoomNumber % zooms.length];
+            if (zooms != null && zooms.length > 0) {
+                // 空数组会让取模抛 ArithmeticException；配置写错时退回 1 倍。
+                zoom = zooms[Math.floorMod(zoomNumber, zooms.length)];
             }
         } else {
             zoom = TimelessAPI.getGunDisplay(gunItem).map(GunDisplayInstance::getIronZoom).orElse(1f);

@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "tacz:workbench_c",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "tacz:workbench_c",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "modifier": {
+        "type": "minecraft:copy_components",
+        "include": [
+          "tacz:gun_data"
+        ],
+        "source": "block_entity"
+      }
+    }
+  ],
+  "random_sequence": "tacz:blocks/workbench_c"
+}

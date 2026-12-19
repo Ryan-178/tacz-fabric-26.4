@@ -54,11 +54,13 @@ public class ClientMessageSetSlotAdapter {
                         && !SlotAdapterHelper.isSlotAdapterAvailable(gunItem, message.attachmentType, message.adapterId)) {
                     return;
                 }
+                ItemStack beforeRefit = gunItem.copy();
                 if (message.adapterId == null) {
                     SlotAdapterHelper.removeSlotAdapter(gunItem, message.attachmentType);
                 } else {
                     SlotAdapterHelper.setSlotAdapter(gunItem, message.attachmentType, message.adapterId);
                 }
+                com.tacz.guns.advancement.GunRefitTrigger.INSTANCE.trigger(player, beforeRefit, gunItem);
                 player.inventoryMenu.broadcastChanges();
                 NetworkHandler.sendToClientPlayer(new ServerMessageRefreshRefitScreen(), player);
             });

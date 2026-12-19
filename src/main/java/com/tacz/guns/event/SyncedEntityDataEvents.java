@@ -55,6 +55,10 @@ public final class SyncedEntityDataEvents {
             ServerPlayer player = handler.getPlayer();
             // 先下发枪包：客户端必须先在本地有数据，后面的实体同步里才解析得出枪 id。
             com.tacz.guns.resource.network.GunPackSyncSender.sendTo(player);
+            // 对应上游 event/SyncBaseTimestamp（EntityJoinLevelEvent）：玩家进世界就对齐射击基准时钟。
+            // 不做的话第一枪必因时间戳超窗被拒（NETWORK_FAIL），要等失败回包才补课，手感上等于「第一枪哑火」。
+            NetworkHandler.CHANNEL.sendToPlayer(player,
+                    new com.tacz.guns.network.message.ServerMessageSyncBaseTimestamp());
             DataHolder holder = SyncedEntityData.instance().getDataHolder(player);
             if (holder == null) {
                 return;

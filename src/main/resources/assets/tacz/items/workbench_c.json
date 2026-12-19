@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "tacz:bedrock",
-    "model": "tacz:gun_smith_table"
+    "model": "tacz:block/gun_smith_table"
   }
 }

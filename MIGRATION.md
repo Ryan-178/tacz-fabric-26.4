@@ -2036,3 +2036,514 @@ Caused by: IllegalStateException: GameOptions has already been initialised
 这一类错误的共同形态值得记：**「类加载时机」和「代码执行时机」不是一回事**。
 静态初始化器看起来在启动时跑，其实在第一次访问类时才跑；凡是依赖「必须早于某个初始化阶段」的注册，
 都不能放在静态初始化器里。
+
+### 4.44 创造栏崩溃：`Stack size must be exactly 1`
+
+```
+IllegalArgumentException: Stack size must be exactly 1
+  at CreativeModeTab$ItemDisplayBuilder.accept
+  at CreativeModeTab$Output.acceptAll
+  at ModCreativeTabs.lambda$static$26(ModCreativeTabs.java:81)
+  at CreativeModeTabs.buildAllTabContents
+  at CreativeModeInventoryScreen.<init>
+```
+
+26.4 的创造栏对每个物品硬性要求 `getCount() == 1`，否则整个 tab 构建失败，
+而 tab 构建发生在「打开创造物品栏」时——所以是玩家一按 E 就崩。
+
+来源是两个：
+- `fillItemCategory()` 会把解析失败的条目录成 `ItemStack.EMPTY`（count 0），之前直接 `add` 进列表；
+- builder 出来的 stack 理论上 count 恒为 1，但不能依赖调用方。
+
+修法：`ModCreativeTabs` 里统一走 `acceptAll(output, stacks)`——过滤 empty、把 count 归一到 1；
+同时 `AbstractGunItem` / `AmmoItem` / `AttachmentItem` 的 `fillItemCategory` 也各自过滤掉 empty，
+不让坏数据流到 UI 层。
+
+### 4.45 `Unknown TooltipComponent`：26.4 关掉了 tooltip 的客户端分发
+
+```
+IllegalArgumentException: Unknown TooltipComponent
+  at ClientTooltipComponent.create
+  at GuiGraphicsExtractor.setTooltipForNextFrame
+  at SlotWidget.extractTooltipForNextRenderPass
+  at CreativeModeInventoryScreen.extractRenderState
+```
+
+1.20.1 里 `ClientTooltipComponent` 有一张登记表，模组可以注册自定义 tooltip 的客户端渲染器。
+26.4 把它改成了 `typeSwitch` + `lookupswitch`，**只认 `BundleTooltip` 和 `ActivePlayersTooltip`**，
+其余一律抛异常，也没有任何注册入口。
+
+结果是：物品只要 `getTooltipImage()` 返回自定义 `TooltipComponent`，鼠标一悬停就崩。
+而且原生容器界面在 `extractRenderState` 里就会提前提取 tooltip，所以「打开创造栏」也能触发。
+
+处理：五个 `getTooltipImage`（枪、弹药盒、弹药箱、配件、工作台）全部返回 `Optional.empty()`，
+`inventory/tooltip/*` 里的类保留但不再接入。需要展示的信息只能走 `appendHoverText` 的文本行。
+
+**这一类要记住**：26.4 把不少「可扩展的分发点」收窄成了硬编码 switch。
+判断标准很简单——凡是 vanilla 用 `instanceof` / `typeSwitch` 而**没有** `Registry` 的地方，
+自定义实现就一定会在运行期被拒。tooltip 是第一个，后面再遇到同类要直接放弃扩展、改走文本或独立 HUD。
+
+### 4.46 「创造栏里一把枪都没有」：漏了一次 `onItemRegister()`
+
+排查顺序很反直觉：索引日志已经打出 `枪=70 弹药=25 配件=128`，但创造栏还是空的。
+问题不在索引，而在 `GunItemBuilder.build()` 的第二步：
+
+```java
+String itemType = TimelessAPI.getCommonGunIndex(gunId).map(i -> i.getPojo().getItemType()).orElse(null);
+RegistryEntry<? extends AbstractGunItem> item = GunItemManager.getGunItemRegistryObject(itemType);
+if (item == null) return ItemStack.EMPTY;   // ← 70 把枪全部走到这里
+```
+
+`GunItemManager` 的登记动作写在 `ModItems.onItemRegister()` 里，1.20.1 靠 Forge 的
+`RegisterEvent` 调用它；Fabric 没有这个事件，`onInitialize()` 里也从来没调用过，
+于是 `GUN_ITEM_MAP` 永远是空的，**所有枪都安静地退化成 `ItemStack.EMPTY`**，
+创造栏只是少几行，日志里一行异常都没有。
+
+修：`ModItems.ITEMS.register()` 之后显式调用 `ModItems.onItemRegister()`。
+验证放在服务端启动后做（客户端标题界面时 `ItemStack` 的 components 还没绑定，
+构造会抛 `Components not bound yet`，所以自检不能放在资源重载里）：
+
+```
+创造栏自检: 枪=70（构建失败 0）[pistol=15 sniper=9 rifle=21 shotgun=7 smg=6 rpg=2 mg=5 dmr=5]
+            弹药=25 配件=111
+```
+
+配件 128 − 111 = 17，正是 `index/attachments/*.json` 里 `"hidden": true` 的那 17 个，
+`fillItemCategory` 有意跳过，不是漏。
+
+**这一类要记住**：Forge 的 `RegisterEvent` / `ColorHandlerEvent` 这类「注册完成后回调」
+在 Fabric 里没有对应事件，必须显式调用；漏掉不会报错，只会让依赖它的表全空。
+
+### 4.47 客户端配方 0 条：`listResources("recipes")` 枚举的是 `assets/*/recipes`
+
+枪包的 `data/tacz/recipes/**`（199 个）只有 `SERVER_DATA` 管理器读得到，
+客户端在标题界面上拿不到。处理是把 `index / data / recipes / tacz_tags` 一并复制进
+`src/main/resources/assets/tacz/`，客户端按 `assets/<ns>/recipes` 枚举。验证：
+
+```
+[tacz] 工作台配方已加载: 199 条
+```
+
+### 4.48 动画桥：状态机只记「触发了哪个输入」，不驱动模型
+
+26.4 这版 `AnimationStateMachine` 只保留 `currentAnimation` 字符串与触发时间，
+没有节点回调，也没有「播完自动清空」。所以换弹、拉栓、检视、掏枪这些动作
+在 1.20.1 里是模型自己播的，在这版里**从来没播过**——只有 `static_idle` 与 `shoot` 被手动播过。
+
+`GunAnimationBridge` 每 tick 做三件事：
+
+1. 读 `stateMachine.getCurrentAnimation()` 与 `getAnimationStartTime()`；
+2. **只有输入变了或 startTime 变了才重启动作**（否则状态机一直停在 `shoot` 上，
+   每 tick 都会把后坐动画从头播一遍，枪会永远卡在抬枪姿势）；
+3. 输入 → 枪包动画名（`draw / put_away / reload_empty|reload_tactical /
+   inspect|inspect_empty / unload / bolt→reload_tactical / fire_select / shoot / melee_*`），
+   模型里没有就退回 `static_idle` / `static_auto`。
+
+`AnimatedBedrockModel.play()` 保留「同名不重启」的语义（循环姿势不能每 tick 重来），
+新增 `restart()` 供连发使用；`MixinMinecraftGunInput` 的射击回调从「每次新建模型实例」
+改成「取缓存实例 + `restart("shoot", false)`」，否则渲染器手里的实例会被顶掉。
+
+### 4.49 音效：`sound_effects` 通道没有消费者
+
+枪包里换弹、拉栓、检视的每一声都在动画的 `sound_effects` 通道里，
+单发文件（`ak47_reload_empty.ogg` 之类）在原包里根本不存在——936 条引用里缺 47 条，
+全部是这种「聚合音效」。所以必须按时间轴采样：
+
+* `AnimatedBedrockModel` 每帧把 `previousS → currentS` 交给 `animation.clip(SOUND_CHANNEL_NAME, from, to)`，
+  过滤 `timeS <= from`（clip 是闭区间，否则同一关键帧会播两遍），再交给 `SoundPlayManager`；
+* **采样位置无条件推进**：如果因为没有音效宿主（远端玩家、GUI 预览）就提前 return，
+  宿主设置好之后会把整条动画的音效一次性爆出来；
+* `SoundPlayManager` 加文件存在性守卫（查 `assets/<ns>/sounds/<path>.ogg`），
+  枪包里 314 条没写命名空间的音效补 `tacz:` 前缀，缺文件直接跳过而不是刷异常。
+
+### 4.50 六套客户端索引：从桩类换成真表
+
+`ClientAmmoIndex / ClientAttachmentIndex / ClientBlockIndex / ClientSlotAdapterIndex /
+ClientAttachmentVariantIndex` 原来全是返回 `""` / `null` 的桩，导致：
+配件名显示成 `item.tacz.attachment`、改装台拿不到配件分类、弹药盒认不出弹药。
+
+现在它们各自包住 `CommonXxxIndex`，`getName()` 取 pojo 的本地化键，`getTooltipKey()`、
+`getType()`、`getData()`、`getSort()`、`getZoom()`（从 display 的 `zoom` 数组）都返回真实数据；
+`ClientIndexManager.rebuild()` 一次建全部六张表并整体替换（`clear()` 供重载/断线用）。
+
+### 4.51 没有 3D 模型的配件：退回槽位平面图
+
+130 个配件里 28 个没有 `model`（弹匣扩容、弹药类型改装），
+1.20.1 靠 `textures/attachment/slot/<id>.png`（129 张，齐全）当图标。
+现在 `BedrockModelIds.argOf(stack, fallback)` 返回 `ItemRenderArg(model, flatTexture)`，
+`BedrockSpecialRenderer` 在 3D 不通时用 `submitFlatIcon` 画一个 1×1 的平面图标
+（`submitCustomGeometry` + `addVertex(pose.last(), …).setUv/setLight/setOverlay`）。
+
+同时修了 8 个 `items/*.json` 指向不存在模型的默认模型
+（`modern_kinetic_gun → tacz:gun/ak47_geo`、`attachment → tacz:attachment/bayonet_m9_geo`、
+`ammo → tacz:ammo/12g`、工作台系列 → `tacz:block/gun_smith_table` 等）。
+
+## 4.52 物品图标与第一人称机位（实机迭代）
+
+- **物品名补全**：`item.tacz.attachment` 等 7 个物品名键（attachment/ammo/modern_kinetic_gun/gun_smith_table/workbench_a|b|c）补进模组语言文件与内置枪包语言文件（中英各一份），创造栏不再出现裸 key。
+- **GUI 图标缩放**：`SpecialModelRenderer.getExtents()` 在 26.4 **没有 ItemStack 参数**，是「一个 ItemModel 一套包围盒」，无法逐把枪计算。改为统一上报 `[-0.5,0.5]³` 立方体，并在 `submit` 里把模型几何包围盒中心平移到原点（像素 /32 = 先 /16 换算格、再 /2 取中心），图标至少不再缩在格子角落。
+- **定位骨骼逆矩阵**：`BedrockModel#getPositioningNodeInverse(name)` 按上游 `getPositioningNodeInverse` 移植：从叶子到根逐级乘反向四元数、再乘反向位移，顶层骨骼 Y 用 `1.5 - y/16`（模型原点在脚底、眼睛 1.5 格）。该 API 已就绪，但实测直接把 `idle_view` 逆矩阵接进第一人称后枪会跑到屏幕上方（本库骨架的 Y 轴与 TACZ BedrockPart 相反，见 `convertPivot` 与 cube 的 y 处理），因此当前第一人称仍用手动机位（腰射 0.34/-0.22/-0.50、缩放 0.26；开镜 0/-0.16/-0.40、缩放 0.20），后续需要把 Y 轴统一后再启用定位骨骼。
+- **实机结论**：MK14 第一人称已能正常显示（木质枪身、无紫黑缺失贴图）；此前“整屏暗红”是枪体离相机过近、木质贴图占满画面，不是贴图丢失。
+- **已知问题（未完成）**：创造栏里同一物品类型的所有 stack 仍共用 `items/*.json` 里声明的 `defaultModel`（枪页签都是 AK、瞄具页签都是 M9 刺刀），说明 `submit` 收到的 `ItemRenderArg` 为 null——`BedrockItemModel.update()` 里逐 stack 的 `argOf` 没有传递到绘制阶段，需要下一轮在 `submit` 打点确认 26.4 的参数传递路径。
+
+## 4.53 创造栏图标根因（GuiItemAtlas 身份缓存 + 三角形提交）
+
+上一节末尾「`submit` 收到 `ItemRenderArg` 为 null」的结论**已被证伪**，真正原因有两层：
+
+1. **26.4 的 GUI 物品图标不是每帧画模型，而是先画进 `GuiItemAtlas` 再复用。** 图集用 `TrackingItemStackRenderState.getModelIdentity()` 判重，
+   而 `BedrockItemModel.update()` 只调了 `state.newLayer().setupSpecialModel(renderer, arg)`，**从未登记身份元素**，
+   于是所有基岩物品的 `getModelIdentity()` 都是空列表 → 图集认为它们是同一个图标，整栏复用第一个画好的槽位。
+   修复：`update()` 里依次 `appendModelIdentityElement(renderer / arg.model() / arg.flatTexture())`，与 vanilla `SpecialModelWrapper` 对齐。
+2. **26.4 的自定义几何只接受三角形。** `BedrockCubeBox` / `BedrockCubePerFace` 每个面只发 4 个顶点，管线把四边形当成一个三角形，
+   模型所有面都缺一半，表现为「斜切条纹」；平面图标同样只发 4 顶点，缩到 1 像素时只剩一个角。
+   修复：两个 cube 类每个面按 `(0,1,2) + (0,2,3)` 发 6 个顶点；`submitFlatIcon` 同步拆成两个三角形。
+
+图标策略：枪械的 GUI 图标用 display 的 `slot` 槽位图（`textures/gun/slot/<id>.png`，64×64），
+在 `submit` 里 `translate(0.5,0.5)` 把原点从格子左下角移到中心、再 `scale(8,8,1)` 得到 8px 图标
+（26.4 GUI 图集的 1 单位≈1 像素，直接画 ±0.5 只有 1 像素）。
+弹药、配件继续走各自 display 的 model/平面图。实测：弹药页 25 种弹壳图标各不相同、
+配件 47 个瞄具/13 个扩容弹匣图标各自独立，枪械页也不再是清一色 AK。
+
+同时补了 `ClientDisplayLoader` 的 `slot` 表（`ClientIndexManager.getDisplaySlot`），
+并给 `fillItemCategory` 加了空 stack 告警，方便以后定位枪包数据问题。
+
+## 4.54 渲染收尾：颜色、手、机位、图标
+
+这一轮把「能看见枪」推到「看起来像把枪」，逐条记录根因，避免以后再来一遍。
+
+**① 整把枪漆黑/暗红的真根因是 OverlayTexture，不是贴图。**
+`BedrockBone.render(...)` 的第四个参数是 overlay，之前一律传 `0`。26.4 的受伤遮罩贴图
+`OverlayTexture` 里 `v=0` 恰好是最红的那一格（`RED_OVERLAY_V = 3`，`WHITE_OVERLAY_V = 10`），
+`mix(overlayColor.rgb, color.rgb, overlayColor.a)` 直接把整把枪乘成暗红。
+正确值是 `OverlayTexture.NO_OVERLAY`。第一人称、物品、方块实体三处都已改。
+
+**② 之前那次「贴图尺寸被声明成一半」的判断是错的，已回退。**
+枪包 `texture_width/height` 写 128、PNG 实际 256，但 UV 坐标本身就是按 128 空间写的
+（ak47 uv 最大 73/128，贴图内容只画在 PNG 左上 150/256 的区域，两者比例一致）。
+把声明改成 256 会让 UV 整体缩小一半，反而采样到纯黑区。`applyRealTextureSize` 已停用。
+
+**③ 立方体不能发 6 个顶点。**
+26.4 的几何管线是四边形一组（GUI 平面图标的实验已经证明），每个面发 6 个顶点会让后续面的
+顶点错位，UV 全乱。`BedrockCubeBox` / `BedrockCubePerFace` 已回到 4 顶点/面。
+
+**④ 手、枪口火焰、抛壳点骨骼必须隐藏。**
+上游 `DisplayGunModelInstance.isHiddenGunBone` 的名单：`lefthand_pos`、`righthand_pos`、
+`muzzle_flash`、`mag_additional`、`shell_*`。这些骨骼带立方体，跟着枪画就是两块红方块贴在护木上。
+`AnimatedModelCache` 建实例时统一 `visible = false`。
+
+**⑤ 第一人称机位改用模型自带的摄像机骨骼。**
+每把枪都有 `idle_view`（腰射）和 `iron_view`（开镜），把它们在模型空间的变换求逆乘到 PoseStack 上，
+枪就落在作者摆好的位置。手调 translate/rotate/scale 只能对一把枪好看。
+注意本库渲染骨骼时 Y **不取反**，所以逆变换统一用 `-y/16`（上游 TACZ 的 y 轴是反的，
+那边才需要 `1.5 - y/16` 的补偿）。缩放取 0.38（模型 16 像素 = 1 格，ak47 全长 33 像素）。
+
+**⑥ GUI 图标：平面图标 + 方块走 3D。**
+- `1.6` 倍缩放是目前实测下来「不裁切 + 能看清」的折中值（1.0 太小、2.7 以上会把配件图标裁成一块木头）。
+  真正的解法是给图标单独做 ItemModel 四边形，留到下一轮。
+- 方块类物品不再用 uv 铺贴图当图标（那是一整张铺贴图，画出来是几条乱纹），改成渲染真实 3D 模型。
+- `models/item/*.json` 里补了 `display.gui`（`builtin/entity` 默认带 30°/225° 旋转和 0.625 缩放，
+  图标会歪着缩小）。
+
+## 4.55 渲染参数带上显示上下文
+
+`ItemRenderArg` 增加 `ItemDisplayContext context` 字段（`withContext`），`BedrockItemModel.update`
+把上下文一起塞进渲染参数。这样同一个模型可以按「第一人称 / 第三人称 / 地面 / GUI」走不同的摆位逻辑，
+不用再靠 `gui` 一个布尔值猜。
+
+第三人称的结论：物品本来就是在手骨坐标系里渲染的，模型 -Z 就是枪口方向，
+所以从正/背面看过去枪是「端面」，只有一条细线——这是正常的，不代表没画。
+之前那次「加握持骨骼逆变换」反而是错的：逆变换等于把枪从手里抠出来再往回塞，
+实测枪会掉到腰以下。当前实现保留「包围盒居中 + 不缩放」，比例偏小但位置正确，
+下一轮改成「正变换 thirdperson_hand + 固定前推偏移」再调比例。
+
+GUI 图标缩放取 2.4（1.0 太小、2.7 开始裁边）。
+
+## 4.56 图标铺满格子、第三人称扳正、死代码清理
+
+**GUI 图标为什么一直偏小偏左上。** 把 `submit` 里的 pose 矩阵打出来才看清：26.4 的 GUI 图集
+`scale = 32`（1 个模型单位 = 32 像素 = 正好一格），但**原点是格子的左上角**，而且矩阵里 y 缩放为负
+（Y 轴朝下）。我们之前把 ±0.5 的方片直接画在原点，等于只画了格子的左上四分之一，
+所以无论把缩放从 1.0 调到 2.4、6.0，都只能得到「偏、小、裁边」三种结果。
+正确做法是先把顶点平移半格到格子中心、再按 1 单位 = 1 格画：
+
+```java
+poseStack.translate(0.5F, 0.5F, 0.0F);
+poseStack.scale(1.0F, 1.0F, 1.0F);
+```
+
+实机把「弹药 / 配件 / 握把 / 瞄准镜 / 枪械」五个页签逐页翻过：图标居中、撑满、无裁切，
+不同枪的图标各不相同（之前「所有贴图都一样」是页签图标全用同一个未本地化物品导致的）。
+
+**第三人称的枪为什么竖着插在胸口。** 打印上下文矩阵后确认：26.4 给手持物品的外层矩阵是
+「竖直长剑」语义——它假设模型的长轴是 +Y，于是我们的枪（长轴 +Z）被抬成了朝天。
+把局部 +Z 转回水平即可：`rotateX(-90°)`，再乘 0.9 的真枪比例。
+
+```java
+poseStack.rotate(new org.joml.Quaternionf().rotateX((float) Math.toRadians(-90.0F)));
+poseStack.scale(0.9F, 0.9F, 0.9F);
+```
+
+验证方法记录：把 scale 临时放大到 3.0，背面能清楚看到枪托贴肩、枪身向上（说明轴错了）；
+改成 `rotateX(-90°)` 后正面只看到枪口端面、背面被身体挡住——这才是「枪口朝前」的正常表现。
+顺带否掉两个错误方向：绕局部 Z 侧倾会得到「竖着贴在胸前的枪」；加握持骨骼逆变换会把枪塞到腰以下。
+
+**死代码清理。** `TextureSizeCache`、`BedrockModelResourceSet.applyRealTextureSize/guessTexture`、
+`Description.setTextureSize` 的调用链已删除（4.54 已证伪「贴图尺寸声明成一半」的结论）；
+`BedrockSpecialRenderer` 里 `DEBUG_SUBMIT`/`DEBUG_CTX`/`FLAT_LOGGED` 等一次性调试字段全部移除。
+
+## 4.57 配件挂载暂停渲染（坐标空间未对齐）
+
+配件的数据链路已经验证通了：`tacz:gun_data` 里的 `AttachmentSCOPE` 必须是**完整物品快照**，
+且 `id` 是 `tacz:attachment`（不是配件的注册名），附件 id 放在它自己的 `components` 里：
+
+```
+AttachmentSCOPE:{id:"tacz:attachment",count:1,
+                 components:{"tacz:gun_data":{AttachmentId:"tacz:scope_acog_ta31"}}}
+```
+
+按这个格式 `/give` 之后 `getAttachment` 能正常解出物品（`ItemStackNbt.load` 里补了一条
+不依赖 `ItemStack.CODEC` 的手工兜底，避免内嵌快照偶发解码失败后静默变成空栈）。
+
+但**画出来是错的**：本移植版的 `BedrockBone#render` 是「父链平移累加」，
+`getGlobalTransform()` 于是把 `scope_pos` 算到 (0, 1.72, 0.86) 格——离枪身一米开外；
+只用骨骼自己的 pivot `(0, 11.325, 5.275)/16` 又会插进枪管。两种都实测过，都是在镜头前糊成一团黑。
+在 bone 空间彻底对齐之前，`GunAttachmentRenderer` 用 `ENABLED = false` 关掉，
+避免「装了瞄具反而更难看」。下一步要做的是给 `BedrockBone` 补一个「相对父骨骼」的局部变换，
+或者干脆按上游 1.20.1 的 `SbmGunTransforms` 重算一遍骨骼矩阵。
+
+顺带修掉一个重复绘制：`BedrockSpecialRenderer.submit` 现在遇到 `FIRST_PERSON_*` 直接返回，
+第一人称完全交给 `GunFirstPersonRenderer`（mixin 已经取消了原版手部绘制），
+否则同一把枪会被提交两次。
+
+## 4.58 枪口火光（贴图四边形）移植 + 事件总线语义反转 + 挂点变换修正
+
+### ① 致命 bug：`TaczEventBus.post()` 语义写反，枪根本打不响
+
+Forge 的 `MinecraftForge.EVENT_BUS.post(event)` 返回 **true = 事件已被取消**（不可取消事件恒为 false）。
+之前 `TaczEventBus.post` 实现成了 `return !(cancelable && canceled)`（true = 没被取消），
+而所有调用点都按 Forge 语义写的 `if (TaczEventBus.post(e)) return;` / `boolean fire = !post(e);`。
+结果：**没有任何监听者取消事件时，反倒全部被当成「已取消」**。
+实机日志直接抓到 `[testfire] shoot=FORGE_EVENT_CANCEL` —— 客户端每次扣扳机都在
+`LocalPlayerShoot.shoot()` 的 `GunShootEvent` 处返回取消，`LocalPlayerReload` / `LocalPlayerFireSelect` /
+`LocalPlayerMelee` / 服务端 `LivingEntityShoot` / 子弹的 `AmmoHitBlockEvent` 也全部中招。
+已改为 Forge 语义（遇到取消立即返回 true，否则 `isCancelable() && isCanceled()`），并补了回归说明。
+
+### ② `BedrockBone.getGlobalTransform()` 顺序修正，配件渲染恢复
+
+渲染的骨骼链是根→叶逐级右乘 `translate(x/16) · rotate · scale`；旧实现从叶往根乘且
+`scaleLocal / rotateLocal / translateLocal` 的顺序写反，`scope_pos` 被算到离枪一米开外。
+改为先收集整条父链，再从根到叶同序右乘。修完后 `GunAttachmentRenderer.ENABLED = true` 重新启用，
+实机装 `scope_acog_ta31` 的 AK：瞄具端正坐在机匣顶的 `scope_pos`，`scope_default` 正常隐藏。
+
+### ③ 枪口火光 `GunMuzzleFlash`（对应上游 1.20.1 `MuzzleFlashRender`）
+
+- 数据：`GunDisplayInstance` 解析 display 的 `muzzle_flash.texture` / `muzzle_flash.scale`
+  （删掉从来没被枪包用过的 `muzzle_flash_size`）。AKM：scale = 0.75。
+  枪包 70 把枪的 `muzzle_flash.type` 都是 `renew`（雪暴粒子系统未移植），但 `texture`/`scale` 照样有值，
+  所以统一按 `default` 的贴图四边形画，等价于 1.20.1 关掉 renew 的效果。
+- 几何：1×1 格（±0.5）平面、正面 +Z，挂在 `muzzle_flash` 骨骼（`getGlobalTransform()`）下，跟着枪模型
+  同一个 PoseStack 一起变换——后坐、摆动、开镜自动跟随。z 偏移 -0.03125（缩放到骨骼局部后），
+  与上游 `SlotModel` 等效。
+- 两层：底层 `RenderTypes.entityTranslucent(texture)` 画 `scale = 0.5 × muzzle_flash.scale`；
+  上层 `RenderTypes.energySwirl(texture, 1, 1)` 半径减半画高亮核心。两层绕枪管轴共用一个随机角。
+  前 25ms 从 0 线性长到满尺寸，50ms 后消失（`TIME_RANGE = 50`，`SCALE_TIME = 25`）。
+- 触发：`LocalPlayerShoot` 预测成功（`GunFirePostEvent` 之前）调 `onShoot()` + `onEntityShoot(player)`；
+  `ServerMessageGunFirePost.doClientEvent` 给远端射手 `onEntityShoot(shooter)`（第三人称/其他玩家可见）；
+  断线时 `ClientPlayConnectionEvents.DISCONNECT` → `resetTimestamps()`（WeakHashMap 按实体计时）。
+- 消音：`isSilenced(shooter)` 读配件缓存的 `SilenceModifier.ID`（`Pair.right()==true` 不画）。
+- 接线：第一人称 `GunFirstPersonRenderer.submit()` 末尾调 `submitFirstPerson`；第三人称
+  `BedrockSpecialRenderer` 的第三人称分支调 `submitThirdPerson`——为此 `ItemRenderArg` 新增
+  `owner`（`LivingEntity`，由 `BedrockItemModel.update` 的 `ItemOwner.asLivingEntity()` 传入）与 `withOwner`。
+- 踩的坑：display 里 `texture` 是短 id `tacz:flash/common_muzzle_flash`，
+  `RenderTypes.*(Identifier)` 要完整贴图路径 `tacz:textures/flash/common_muzzle_flash.png`，
+  必须过一遍 `BedrockModelIds.toTextureFile()`；直接用短 id 时提交了也什么都看不到。
+- 删掉临时原版粒子方案 `client/particle/MuzzleFlashHelper`（FLAME/SMOKE 在眼前 1.1 格喷）。
+
+实机验证：点射瞬间放大截图能看到星形橙黄火光贴在枪口前端（位于准星右下枪口处、随机角度、
+随缩放由小长大）；装镜 AK 的瞄具位置也正确。
+
+### 测试环境备忘
+
+云主机 Xvfb 没有窗口管理器时 GLFW 拿不到鼠标捕获（`mouseHandler.isMouseGrabbed()==false`），
+原版 `keyAttack`/`keyUse` 在游戏内不生效（GUI 菜单点击不受影响）；启动 openbox 又会吞掉键盘事件。
+所以验证开火时临时在 `TaczKeyMappings` 加过一个 `test_fire`（F 键，`if(isDown()) operator.shoot()`），
+并把 `run/options.txt` 的 `swapOffhand` 从 F 改到 P 避开冲突；**验证完已全部删除/还原**。
+
+### 4.59 枪口火光实机确认 + 调试代码清理 + 断线重置时间基准
+
+- **确认两层真实完全可见**：客户端 131 把 5 个候选 RenderType（`entityCutout` 对照 / `entityTranslucent` /
+  `entityTranslucentCull` / `entityTranslucentEmissive` / `energySwirl`）各画一块横向排开（临时 `dx` 参数），
+  实机截图看到 5 颗星全部画出：半透明、emisive 偏亮、energySwirl 呈白热核心，证明
+  `entityTranslucent` 与 `energySwirl` 在 26.4 的 translucentCustomGeometry 阶段都能正常出图。
+  之前客户端 129 录屏没抓到帧，是因为云主机软件渲染 FPS 低 + 50ms 窗口太短（概率问题），不是渲染问题；
+  客户端 130（`TIME_RANGE=1000`、只有真实两层）截图在枪口前端（前照门左侧）放大后能看到由小长大的星形火光。
+- **清理所有临时调试**：`GunMuzzleFlash` 的 `TIME_RANGE` 还原 `50L`、删除调试日志与候选排布 / `dx` 重载；
+  `TaczKeyMappings` 删除 `TEST_FIRE` 字段、注册与 `[testfire]` 日志；`run/options.txt` 的
+  `swapOffhand` 还原 `key.keyboard.f` 并删掉 `key_key.tacz.test_fire` 行。
+  校验产物 jar：`GunMuzzleFlash` 字节码只有 `entityTranslucent` + `energySwirl`、`TIME_RANGE=50l`；
+  `TaczKeyMappings` 里已无 `test_fire`。
+- **`TaczClient` 断线钩子**：`DISCONNECT` 时在 `GunMuzzleFlash.resetTimestamps()` 之外同时调
+  `GunTime.resetEpoch()`——上一局挂在异步线程上的开火/换弹延迟任务在新世界里因 epoch 不同自动作废。
+- 最终 `gradle build` 通过（1m33s），产物 jar 67.2MB / 源码 zip 125.5MB 已更新。
+
+### 4.60 抛壳 / 命中反馈 / 动态准星 / 切枪侦测，以及五处关键旧洞的修复
+
+**新增功能**
+- **抛壳系统**：`client/resource/pojo/ShellEjection` 解析 `display.shell`（`initial_velocity` 默认 (8,5,-0.5)、
+  `random_velocity` (2.5,1.5,0.25)、`acceleration` (0,-20,0)、`angular_velocity` (-720,-720,90)、`living_time` 1s）；
+  `client/render/GunShellRenderer` 在枪模根 `PoseStack` 坐标系里：首帧把「枪根位姿 × `shell` 骨骼全局变换」钉在
+  每枚弹壳上，其后按 `p(t)=v0·t+½a·t²` 位移、`ω·t` 绕三轴翻滚；模型优先枪 display、否则弹药 display 的
+  `shell.model/texture`；`RenderTypes.entityCutout(textureFile)`（**单参**重载，和枪身一致）经 `BedrockRender.submit`
+  提交 `BedrockModel.renderToBuffer`。`GunFirstPersonRenderer.submit` 在枪身/配件/枪口火光之后调用；`LocalPlayerShoot`
+  预测成功后调用 `GunShellRenderer.eject(display)`；`TaczClient` 断线 `reset()`。
+  - **坑 1**：上游 `ShellRender` 在自转后 `translate(0,-1.5,0)` 是 **1.5 格**（本工程模型单位是格不是像素）且作用于
+    旋转后的局部系，照抄会把 7cm 的弹壳甩出屏幕 → 已删（模型本身围绕原点建模）。
+  - **坑 2**（诊断用，已删）：想在 submit 里用 `new PoseStack()` 自己 translate/scale 做「固定机位」隔离测试——
+    这个栈缺少 submit 入参里的**机位变换**（`modelView = viewRotationMatrix` 会在稍后统一乘上来），画出来的东西
+    会被相机旋转带到屏幕外，表现为「怎么都不显示」；用同一套「枪位姿 × 骨骼变换」才是正确坐标系。
+  - 弹壳位姿计算：`spawnPose = poseStack.last().pose() × shellBone.getGlobalTransform()`，法线矩阵同理。
+  - 实机验证（client156，临时 0.1× 慢动作 + 6× 存活时间）：开火后截图能看到灰绿色弹壳从机匣右侧横滚飞出；
+    还原真实速度后单发可见约 0.15–0.25s。
+- **命中反馈** `client/gui/overlay/ClientHitFeedback`：监听 `EntityHurtByGunEvent.Post`（普通命中→白色 X +
+  `playHitSound`，爆头→红 X）与 `EntityKillByGunEvent`（击杀→红 X + `playKillSound`），X 标记显示 300ms。
+  `SoundPlayManager` 新增 `playHitSound/playKillSound`（读枪 display 的 `sounds.hit_*`/`kill_*`）。
+- **动态准星** `client/gui/overlay/GunCrosshairOverlay`：持枪时取消原版准星并画自己的十字；开火 `onShoot()` 给扩散
+  `KICK_PER_SHOT=4px`（上限 14px），随移动加速扩散、指数衰减；换弹/拉栓/开镜时隐藏；命中/击杀时在准星处画 X
+  （向外扩散动画，颜色红/白按爆头/击杀）。
+- **切枪/换物品侦测** `client/gameplay/ClientInventoryTracker`：补上上游 `InventoryEvent` 的客户端触发——
+  每 tick 比对主手物品与选中槽位，变化时发 `InventoryEvent`，`LocalPlayerDraw`/`LocalPlayerDataHolder` 据此重置
+  开镜/后坐状态并重新读枪数据。这是「服务端不认枪 / 切枪后无法开火」的最后一块拼图。
+
+**五处关键旧洞（本轮修复）**
+1. `GunMod.onInitialize` 开头补 `AttachmentPropertyManager.registerModifier()`（此前 MODIFIERS 表为空，配件
+   modifier 不解析、缓存不写）；`AttachmentPropertyManager.postChangeEvent` 里新建 `AttachmentCacheProperty` 后补
+   `cacheProperty.eval(gunItem, index.getGunData())`（上游藏在 `ChangeGunPropertyEvent` 里）→ 修复切枪瞬间
+   `CacheValue.getValue()` NPE（`LocalPlayerDraw.draw` / `LivingEntityDrawGun.draw`）。
+2. 基准时间戳同步落点写错：`ServerMessageSyncBaseTimestamp` 同时写
+   `IClientPlayerGunOperator.fromLocalPlayer(player).getDataHolder().clientBaseTimestamp`；
+   `ClientMessageSyncBaseTimestamp` 同时写 `IGunOperator.fromLivingEntity(entity).getDataHolder().baseTimestamp`
+   （此前只写 `ClockSync` 静态字段，`LocalPlayerShoot`/`LivingEntityShoot` 读的是 holder → 永远 -1 → 首枪永远
+   `NETWORK_FAIL`）。并在 `SyncedEntityDataEvents` 的 JOIN 回调 `GunPackSyncSender.sendTo(player)` 之后补发一次
+   `ServerMessageSyncBaseTimestamp`（对应上游 `event/SyncBaseTimestamp`），进场第一枪即可成功。
+3. **26.4 每个实体类型必须注册渲染器**：新增 `client/render/entity/EntityBulletRenderer`（两段式 render state，
+   曳光弹用两片正交 ribbon + `RenderTypes.energySwirl(tacz:textures/entity/basic_bullet.png)`）与
+   `TargetMinecartRenderer`（占位），新增 `mixin/MixinEntityRenderers`（注入 `EntityRenderers.createEntityRenderers`
+   的 RETURN，复制成 `HashMap` 后放入 bullet / target_minecart 的渲染器），并在 `tacz.mixins.json` client 数组登记。
+   修复「开火后下一帧 `EntityRenderer.shouldRender` NPE」。
+4. 见上「坑 1」（删 1.5 格错位）。
+5. 见上「坑 2」（诊断期错误的坐标系假设）。
+
+**清理**：删除 `TaczKeyMappings` 的 TEST_FIRE（F 键）及 `run/options.txt` 的 `swapOffhand=p` 临时改键
+（还原 `keyboard.f`、删 `key_key.tacz.test_fire`）；`LivingEntityShoot`、`GunOperatorHooks`、`ClientHitFeedback`、
+`GunShellRenderer` 中的全部 `[svshoot]/[svshoot-dbg]/[hitdbg]/[shelldbg]/[testfire]` 日志与 TEMP 补丁；
+`ClientHitFeedback.KEEP_TIME_MS` 还原 300L；`GunShellRenderer` 还原真实 `living_time` 与真实速度（去掉 0.1×
+慢动作、6× 存活时间）。全量 `javac` 0 error，最终 `gradle build` 通过。
+
+**实机验证摘要（client144–156）**：`give AK47 → 1 → F(临时键)`：`[svshoot] result=SUCCESS`（首枪即成功）→
+子弹生成 → 击杀 NoAI 猪 → 客户端红/白命中 X 标记正常显示（一枪击杀=红，未击杀=白）；抛壳：慢动作截图确认
+弹壳模型正确出现并从机匣右侧飞出、翻滚、受重力下落；清理后正式包未再带任何测试按键/慢动作。
+
+### 4.61 上游 ↔ 移植工程 文件级缺口审计（2026-12-17）
+
+对 `upstream/TACZ-1.20.1-forge/src/main/resources` 与 `TACZ-fabric-26.4/src/main/resources` 做 `find | sort + comm`
+逐文件比对，结论如下：
+
+| 范围 | 上游文件数 | 移植文件数 | 缺失 |
+|---|---|---|---|
+| 内置枪包 `tacz_default_gun` | 4194 | 4278 | 2（`gunpack.meta.json`、`README.txt`） |
+| 主体 `assets/tacz`（不含 custom） | 242 | 1015 | 13（`shaders/core/scope_lens*`、`scope_thermal_mask*`） |
+| `data/` | 50 | 51 | 0（移植侧多 1 个 `painting_variant`，26.4 必需） |
+
+- **枪包**：声音目录按 26.4 资源规范由 `assets/tacz/tacz_sounds/` 改名为 `assets/tacz/sounds/`（1589 个 ogg 全在）；
+  根目录 2 个缺失文件被 `assets/tacz/gunpack_info.json` 取代（上游新版标准结构，`PackConvertor` 输出即此名），
+  非功能缺口。移植侧多出 `textures/gun/slot_icon`（70 张，枪图标方案）与 `data/forge/tags/item/*`（Fabric 兼容标签）。
+- **主体 assets**：贴图 / 模型 / blockstates / 音效 / sounds.json / particles / lang / animations 全部在位，唯一缺口是
+  瞄具镜片后处理着色器 13 个文件，对应上游 `client/renderer/scope/ScopeLensRenderer`、`ScopeLensContour`、
+  `ScopeThermalRenderer`、`ScopeVisionMode` 四个类也未迁移（26.4 后处理管线为 RenderPipeline/RenderPass 新 API，
+  1.20.1 core shader JSON 不兼容）；`RenderConfig.EXPERIMENTAL_SCOPE_LENS` / `SCOPE_THERMAL_ENABLE` 两个开关
+  目前为空占位。开镜世界放大视角由瞄具 FOV 逻辑提供，镜片滤镜/热成像为**唯一已知功能缺口**。
+- **兼容性元数据**：上游根目录 `kubejs.*`、`tacz.oculus.mixins.json`、`tacz.compat.acceleratedrendering.mixins.json`、
+  `shouldersurfing_plugin.json`、`META-INF`、`pack.mcmeta` 均为 Forge 生态文件，Fabric 版不适用。
+- **顺手补齐**：上游 `icon.png`（256×256）已放入 `src/main/resources/assets/tacz/icon.png`，并在 `fabric.mod.json`
+  增加 `"icon": "assets/tacz/icon.png"`（此前模组列表无图标）。
+
+### 4.62 功能性缺口集中收口（2026-12-17，第二轮）
+
+在 4.61 审计基础上继续补齐并修复实机问题：
+
+- **启动崩溃修复**：`GunMod.onInitialize` 原先在配置加载前直接调用 4 个 `*ConfigRead.init()`，触发
+  ForgeConfigAPIPort `Cannot get config value before config is loaded`。新增 `config/util/ConfigCaches`，
+  在服务端 `SERVER_STARTING` 与客户端首个 `END_CLIENT_TICK` 延迟初始化。
+- **粒子与弹孔**：新增 `client/particle/GunMuzzleSmoke`（原版营火烟/烟雾粒子，受 `RENDER_MUZZLE_SMOKE` 与消音控制）；
+  `HitBlockEffectHandler` 弹孔沿命中法线偏移 0.004 防 z-fighting；`AmmoParticleSpawner` 重写为真实子弹拖尾粒子
+  （新增 `pojo/AmmoParticleConfig`，优先枪 display `particle`、次选弹药 display）；`LocalPlayerShoot` 接入枪口烟。
+- **激光束**：新增 `pojo/LaserConfig`，`GunDisplayInstance` 解析 `laser`/`scope`/`scope_lens`/`particle`；
+  `GunAttachmentRenderer` 在 LASER 槽位 `laser_beam` 骨骼上提交四片十字发光光束（`beam.png`、自定义颜色、淡出）。
+- **改装台完整化**：`GunRefitScreen` 重写为 360×220 面板——6 个附件槽左键卸下/右键变体，`L` 循环激光颜色、
+  `A` 循环皮轨转接器、`V` 循环配件变体，右列背包可用配件 + 虚拟 OEM 配件；对应 3 个网络包全部接线并广播刷新。
+- **外部枪包**：新增 `resource/ExternalGunPacks` 扫描 `config/tacz/custom` 下文件夹/zip，新增
+  `mixin/MixinPackRepository` 注入 `discoverAvailable` RETURN 合并为必选资源包（修复缺少 `cancellable = true` 崩溃）；
+  `/tacz convert` 接通 `PackConvertor.convert`，输出目录改为 `config/tacz/custom`、配方改输出到 `assets/<ns>/recipes/`。
+- **枪包元信息与提示**：重写 `ClientAssetsManager` 加载 `gunpack_info.json` -> `PackInfo`（tooltip 显示枪包名）；
+  `AbstractGunItem`/`AttachmentItem` 补 `appendHoverText`（描述、枪种、伤害、弹药、等级、瞄具倍率、枪包名）。
+- **瞄具滤镜近似**：新增 `pojo/ScopeLensConfig` 与 `client/gui/overlay/ScopeOverlay`（开镜时圆形镜筒黑边、
+  tint/热成像色调、暗角、简单十字分划，作为 13 个不兼容 core shader 的 GUI 近似）。
+- **HUD/准星/提示/音效/动画/配置**：`GunHudOverlay` 接 `GUN_HUD_ENABLE` 并显示枪名；`GunCrosshairOverlay`
+  按 `CROSSHAIR_TYPE` 绘制 DOT/T_SHAPE/LINE/CIRCLE/默认十字；新增 `GunLevelUpToast` 并在 `onGunLevelUp` 使用
+  `gui.toastManager().addToast`；`GunSoundInstance.tickAll` 跟随实体坐标并在资源重载清缓存；`GunDisplayInstance`
+  解析 `model_fov`/`zoom_model_fov` 并修正第一人称透视；`GunAttachmentRenderer` 注册 `GunPegboard` 等方块渲染器
+  与 `TargetMinecartRenderer` 真实渲染；`TaczSubCommands` 补齐 reload/dummy/attachment_lock/hide_tooltip/config/debug；
+  注册 ForgeConfigAPIPort `ConfigurationScreen` 工厂。
+
+### 4.63 换弹链路、第三人称姿态与客户端兜底（2026-12-18，第四轮）
+
+本轮全部实机验证（Fabric 26.4 dev 客户端 + 集成服务端），逐项记录：
+
+- **空仓换弹失效定位并修复**：客户端 `LocalPlayerReload.reload()` 的 6 道闸门全部加了 debug 级日志
+  （`[TACZ] 客户端换弹请求/换弹中止：…`），配合服务端 `LivingEntityReload` 实测确认：
+  `0 / ∞` 时按 R 现在会走 `EMPTY_RELOAD_FEEDING → EMPTY_RELOAD_FINISHING`，弹匣从 0 填到 30（`29/∞` + 1 发进膛），
+  日志里能看到完整的 `reload start state=EMPTY_RELOAD_FEEDING ammo=0`。
+- **状态锁死锁兜底**：`LocalPlayerDataHolder.tickStateLock()` 增加 `STATE_LOCK_HARD_TIMEOUT_MILLIS = 3000`。
+  原来只有「冷却全为 0 才解锁」一条路，一旦服务端同步的冷却/换弹状态因网络抖动没回写，玩家会永久不能开火、换弹。
+  现在超过 3 秒强制释放并打 debug 日志。
+- **`GunScriptGuard` 拒绝日志降噪**：`tick_reload` 每 tick 对每个生物都会调一次，原来的日志会让日志暴涨
+  （实测 30 秒 9000+ 行）。现在只在真正的操作（非 tick）被拒时留一行 debug。
+- **第三人称持枪姿态（新实现）**：`IThirdPersonAnimation` 从空占位接口补成真正的方法对
+  （`animateGunHold` / `animateGunAim`），新增 `ThirdPersonManager`（内置 `default` 与 `minigun` 两套姿态，
+  支持 `TimelessAPI.registerThirdPersonAnimation` 扩展），`GunDisplayInstance` 解析 display 的
+  `third_person_animation` 字段（默认 `default`）。26.4 的模型是 RenderState 驱动、`setupAnim` 拿不到实体，
+  因此新增 `GunThirdPersonState` + `MixinLivingEntityRenderState`（把姿态名/瞄准进度/持枪者写进渲染状态）、
+  `MixinLivingEntityRenderer`（`extractRenderState` TAIL 时写入）、`MixinHumanoidModel`（`setupAnim` RETURN 时摆手臂）。
+  实测：第三人称下角色会端枪（双臂前举），随瞄准进度抬起。
+- **第三人称枪械模型（新实现）**：原版 `ItemInHandLayer` 给手持物品套的是「竖直长剑」矩阵
+  （`translateToHand` + 绕 X −90° + 绕 Y 180°），枪模套进去会整把枪朝下扎进地里（实测截图确认）。
+  新增 `ThirdPersonGunPose`：只借用原版算出的**手心位置**、丢掉手臂旋转（用 `base⁻¹·after` 取平移），
+  再由 `BedrockSpecialRenderer.submitThirdPersonGun` 补 `thirdperson_hand` 握把锚点与缩放后绘制。
+  `MixinItemInHandLayer` / `MixinPlayerItemInHandLayer` 取消原版绘制并接管（玩家层重写了 `submitArmWithItem`，
+  父类注入拦不到，必须单独拦）。第三人称的配件、枪口火光、抛壳继续走同一条链路。
+- **客户端 mixin 配置曾整体失效（重要）**：开发环境里 `build/resources/main/tacz.mixins.json` 是旧的，
+  新增的 6 个客户端 mixin 全都没被加载，表现是「代码写了但一点效果都没有」。已同步资源目录；
+  `gradle build` 会重新处理资源，发布 jar 不受影响，但本轮之前的 dev 实机验证只对 class 改动有效。
+- **弹药堆叠上限**（承接上一轮）：`AmmoItem` 构造改 `stacksTo(64)`，`setAmmoId` 里按 `CommonAmmoIndex.getStackSize()`
+  clamp 后写入 `DataComponents.MAX_STACK_SIZE`，实测 `/give … 64` 为单格 64。
+- **客户端 Lua 脚本兜底**（承接上一轮）：`ScriptManager.reloadFrom(ResourceManager)` 接进
+  `CommonAssetsManager.reloadFromClient0`，13 个只存在于 `data/tacz/scripts` 的逻辑脚本复制进 `assets/tacz/scripts`，
+  重启后 `script 'tacz:xxx' not found` 警告全部消失。
+
+### 4.64 切枪协议竞态修复：切换快捷栏后所有枪械动作失效（2026-12-19，第五轮）
+
+- **现象**：会话中切一次快捷栏（如切到弹药格再切回枪）后，客户端预测正常（换弹动画、后坐力、弹壳都在播），
+  但服务端拒绝一切 `start_reload` / `shoot` / `unload`：换弹不进状态机、开枪不扣弹、按 U 卸弹弹
+  `Failed to unload`，并且即使切回原来的枪也永远不恢复。
+- **根因**：`ClientMessagePlayerDrawGun` 是空包，服务端 `handle` 里现读 `inventory.getSelectedSlot()`。
+  客户端切槽时先发 `SetCarriedItem`（原版同步选中槽）再发自定义包，两个包在服务端到达时，自定义包
+  处理时服务端选中槽还没切过来：切到弹药格时读到旧枪 → 再切回枪时读到弹药 →
+  `LivingEntityDrawGun.draw` 用弹药调用 `setCurrentGunItem`，把 `currentGunId` 清成 `null`；
+  而客户端下一 tick 看到的选中格物品与缓存相同，不会补发 draw，于是服务端永久停在「当前物品不是枪」，
+  `GunScriptGuard` 对所有操作静默拒绝。
+- **修复**：`ClientMessagePlayerDrawGun` 携带客户端发 draw 时的选中槽位（`writeVarInt`，空参构造发 -1
+  兼容旧行为）；`LocalPlayerDraw.draw` 发送 `player.getInventory().getSelectedSlot()`；服务端按包里的槽位取物品
+  （越界时回退服务端当前选中槽），不再依赖可能滞后的选中槽同步。
+- **验证**：清理全部临时诊断日志后重新编译实测：进世界 → 切 2 号弹药格 → 切 6 号格 → 切回 1 号 → 按 R，
+  `29/∞ → 30/∞` 换弹成功；`/give` M700 → 切 6 → R 空仓换弹 `0/∞ → 4/∞` → 开火（HUD 不变，拉栓 X 后 `4/∞ → 3/∞`）
+  → U 卸弹 `0/∞` 且不再报 `Failed to unload`。

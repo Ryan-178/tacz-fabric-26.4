@@ -54,6 +54,7 @@ public class LocalPlayerReload {
     }
 
     public void reload() {
+        com.tacz.guns.GunMod.LOGGER.debug("[TACZ] 客户端换弹请求：手持={} 状态锁={} 蓄力={}", player.getMainHandItem(), data.clientStateLock, data.isCharging);
         // 暂定只有主手可以装弹
         ItemStack mainHandItem = player.getMainHandItem();
         if (!(mainHandItem.getItem() instanceof AbstractGunItem gunItem)) {
@@ -67,20 +68,25 @@ public class LocalPlayerReload {
         TimelessAPI.getGunDisplay(mainHandItem).ifPresent(display -> {
             // 检查是否为背包直读
             if (gunItem.useInventoryAmmo(mainHandItem)) {
+                com.tacz.guns.GunMod.LOGGER.debug("[TACZ] 客户端换弹中止：这把枪是背包直读弹药");
                 return;
             }
             // 蓄力期间不接受换弹，避免重置蓄力或覆盖蓄力动画
             if (data.clientStateLock || data.isCharging) {
+                com.tacz.guns.GunMod.LOGGER.debug("[TACZ] 客户端换弹中止：状态锁={} 蓄力中={}", data.clientStateLock, data.isCharging);
                 return;
             }
             if (GunTime.isWithin(data.clientShootTimestamp, 100)) {
+                com.tacz.guns.GunMod.LOGGER.debug("[TACZ] 客户端换弹中止：刚开过火（100ms 内）");
                 return;
             }
             // 弹药简单检查
             boolean canReload = gunItem.canReload(player, mainHandItem);
             if (IGunOperator.fromLivingEntity(player).needCheckAmmo() && !canReload) {
+                com.tacz.guns.GunMod.LOGGER.debug("[TACZ] 客户端换弹中止：弹药不足或弹匣已满");
                 return;
             }
+            com.tacz.guns.GunMod.LOGGER.debug("[TACZ] 客户端换弹：向服务端发包");
             // 锁上状态锁
             data.lockState(operator -> operator.getSynReloadState().getStateType().isReloading());
             data.clientReloadStarting = true;

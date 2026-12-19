@@ -74,9 +74,16 @@ public class GunSmithTableItem extends BlockItem implements BlockItemDataAccesso
 //        }
 //    }
 
+    /**
+     * 26.4 删掉了 TooltipComponent 的客户端分发注册：
+     * {@code ClientTooltipComponent.create(TooltipComponent)} 是 typeSwitch，只认
+     * {@code BundleTooltip} / {@code ActivePlayersTooltip}，其余一律抛
+     * {@code IllegalArgumentException: Unknown TooltipComponent}。
+     * 自定义 tooltip 图形在这条路上已经不可能实现，先统一关掉；
+     * 需要展示的信息改走 {@code appendHoverText} 的文本行。
+     */
     @Override
-    @NotNull
     public Optional<TooltipComponent> getTooltipImage(ItemStack pStack) {
-        return Optional.of(new BlockItemTooltip(this.getBlockId(pStack)));
+        return Optional.empty();
     }
 }

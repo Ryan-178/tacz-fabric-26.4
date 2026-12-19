@@ -45,6 +45,8 @@ public class ServerMessageGunFirePost {
             return;
         }
         if (level.getEntity(message.shooterId) instanceof LivingEntity shooter) {
+            // 枪口火光：按射手实体记时间戳，第三人称渲染时 50ms 内跟着 muzzle_flash 骨骼画。
+            com.tacz.guns.client.render.GunMuzzleFlash.onEntityShoot(shooter);
             TaczEventBus.post(new GunFirePostEvent(shooter, message.gunItemStack, LogicalSide.CLIENT));
         }
     }

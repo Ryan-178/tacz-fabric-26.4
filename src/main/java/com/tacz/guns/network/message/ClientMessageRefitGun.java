@@ -59,6 +59,7 @@ public class ClientMessageRefitGun {
                 // 以配件物品自身的类型为准，不信任客户端传来的类型。
                 AttachmentType realType = iAttachment.getType(attachmentItem);
                 ItemStack oldAttachment = iGun.getAttachment(gunItem, realType).copy();
+                ItemStack beforeRefit = gunItem.copy();
                 iGun.installAttachment(gunItem, attachmentItem.copyWithCount(1));
                 attachmentItem.shrink(1);
                 if (attachmentItem.isEmpty()) {
@@ -69,6 +70,7 @@ public class ClientMessageRefitGun {
                         player.drop(oldAttachment, false, net.minecraft.util.Prediction.SERVER_ONLY);
                     }
                 }
+                com.tacz.guns.advancement.GunRefitTrigger.INSTANCE.trigger(player, beforeRefit, gunItem);
                 player.inventoryMenu.broadcastChanges();
                 NetworkHandler.sendToClientPlayer(new ServerMessageRefreshRefitScreen(), player);
             });

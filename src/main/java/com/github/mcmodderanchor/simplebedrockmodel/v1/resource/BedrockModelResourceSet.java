@@ -5,6 +5,7 @@ import com.github.mcmodderanchor.simplebedrockmodel.v1.common.model.BedrockModel
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.BedrockModelPOJO;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
+import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.Description;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.io.InputStream;
@@ -107,6 +108,8 @@ public class BedrockModelResourceSet {
             return null;
         }
     }
+
+
 
     public Map<Identifier, BedrockModel> getAllModels() {
         return Collections.unmodifiableMap(modelCache);

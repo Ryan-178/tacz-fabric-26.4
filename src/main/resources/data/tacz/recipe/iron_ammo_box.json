@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "#forge:ingots/iron",
+    "P": "#minecraft:planks"
+  },
+  "pattern": [
+    "PIP",
+    "P P",
+    "PPP"
+  ],
+  "result": {
+    "id": "tacz:ammo_box",
+    "components": {
+      "tacz:gun_data": {
+        "Level": 0
+      }
+    }
+  }
+}

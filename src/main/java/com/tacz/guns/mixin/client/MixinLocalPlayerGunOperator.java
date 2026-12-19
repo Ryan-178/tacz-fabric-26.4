@@ -84,6 +84,7 @@ public abstract class MixinLocalPlayerGunOperator implements IClientPlayerGunOpe
 
     @Override
     public void reload() {
+        com.tacz.guns.GunMod.LOGGER.debug("[TACZ] 换弹按键：限时状态锁={}", tacz$data.isTimedStateLocked());
         if (tacz$data.isTimedStateLocked()) {
             return;
         }

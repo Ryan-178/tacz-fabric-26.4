@@ -136,7 +136,7 @@ public class TargetBlock extends BaseEntityBlock {
                     String formattedDistance = String.format("%.2f", hit.getLocation().distanceTo(player.position()));
                     player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", formattedDamage, formattedDistance));
                     if (player instanceof ServerPlayer sp) {
-                        TargetHitTrigger.trigger(sp);
+                        TargetHitTrigger.INSTANCE.trigger(sp, hit.getLocation().distanceTo(player.position()));
                     }
                 }
 

@@ -45,7 +45,7 @@ public class LocalPlayerDraw {
         // 发包通知服务器
         if (Minecraft.getInstance().gameMode != null) {
         }
-        NetworkHandler.CHANNEL.sendToServer(new ClientMessagePlayerDrawGun());
+        NetworkHandler.CHANNEL.sendToServer(new ClientMessagePlayerDrawGun(player.getInventory().getSelectedSlot()));
         TaczEventBus.post(new GunDrawEvent(player, lastItem, currentItem, LogicalSide.CLIENT));
 
 //        // 不处于收枪状态时才能收枪

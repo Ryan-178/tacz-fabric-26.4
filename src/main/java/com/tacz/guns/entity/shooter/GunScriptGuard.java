@@ -29,6 +29,10 @@ public class GunScriptGuard {
             return fallback;
         }
         if (gunId == null || !gunId.equals(data.currentGunId)) {
+            // 每秒都会被 tick_reload 调用一次，只在真正的操作被拒时留一行 debug。
+            if (!"tick_reload".equals(operation)) {
+                GunMod.LOGGER.debug("[TACZ] 拒绝枪械操作 {}：gunId={} current={}", operation, gunId, data.currentGunId);
+            }
             return fallback;
         }
         ItemStack current = data.currentGunItem == null ? ItemStack.EMPTY : data.currentGunItem.get();

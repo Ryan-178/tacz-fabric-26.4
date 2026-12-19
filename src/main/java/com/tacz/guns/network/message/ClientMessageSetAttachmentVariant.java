@@ -54,11 +54,14 @@ public class ClientMessageSetAttachmentVariant {
                 if (attachment.isEmpty()) {
                     return;
                 }
+                ItemStack beforeRefit = gunItem.copy();
                 if (message.variantId == null) {
                     VariantHelper.removeVariant(attachment);
                 } else {
                     VariantHelper.setVariant(attachment, message.variantId);
                 }
+                iGun.installAttachment(gunItem, attachment);
+                com.tacz.guns.advancement.GunRefitTrigger.INSTANCE.trigger(player, beforeRefit, gunItem);
                 player.inventoryMenu.broadcastChanges();
                 NetworkHandler.sendToClientPlayer(new ServerMessageRefreshRefitScreen(), player);
             });

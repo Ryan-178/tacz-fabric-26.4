@@ -30,7 +30,11 @@ public class ClientMessageSyncBaseTimestamp {
                 if (entity == null) {
                     return;
                 }
+                // 同上：服务端校验读的是 ShooterDataHolder.baseTimestamp（LivingEntityShoot），
+                // 只写 ClockSync 的话校验用的基准还停留在玩家对象创建那一刻，同步等于没做。
                 ClockSync.setServerBaseTimestamp(timestamp);
+                com.tacz.guns.api.entity.IGunOperator.fromLivingEntity(entity)
+                        .getDataHolder().baseTimestamp = timestamp;
                 GunMod.LOGGER.debug("[TACZ] 更新服务端基准时间戳: {}", ClockSync.getServerBaseTimestamp());
             });
         }

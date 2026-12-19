@@ -2,6 +2,8 @@ package com.tacz.guns.api.item.gun;
 
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.client.resource.ClientAssetsManager;
+import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.item.*;
 import com.tacz.guns.api.item.attachment.AttachmentType;
@@ -336,8 +338,10 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
     public Component getName(@Nonnull ItemStack stack) {
         Identifier gunId = this.getGunId(stack);
         Optional<ClientGunIndex> gunIndex = TimelessAPI.getClientGunIndex(gunId);
-        if (gunIndex.isPresent()) {
-            return Component.translatable(this.getDescriptionId());
+        if (gunIndex.isPresent() && !gunIndex.get().getName().isEmpty()) {
+            // 必须用索引里的 name（tacz.gun.ak47.name），“现代动能枪械”只是一个物品注册名，
+            // 70 把枪共用它，拿它当显示名会让所有枪都叫同一个名字。
+            return Component.translatable(gunIndex.get().getName());
         }
         return super.getName(stack);
     }
@@ -347,12 +351,14 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
      */
     public static NonNullList<ItemStack> fillItemCategory(GunTabType type) {
         NonNullList<ItemStack> stacks = NonNullList.create();
+        int[] counter = new int[2];
         TimelessAPI.getAllCommonGunIndex().stream().sorted(idNameSort()).forEach(entry -> {
             CommonGunIndex index = entry.getValue();
             GunData gunData = index.getGunData();
             String key = type.name().toLowerCase(Locale.US);
             String indexType = index.getType();
             if (key.equals(indexType)) {
+                counter[0]++;
                 ItemStack itemStack = GunItemBuilder.create()
                         .setId(entry.getKey())
                         .setFireMode(gunData.getFireModeSet().get(0))
@@ -361,7 +367,12 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
                         .setAmmoInBarrel(true)
                         .putAllVirtualAttachment(DefaultGunAttachments.defaults(entry.getKey()))
                         .build();
-                stacks.add(itemStack);
+                if (!itemStack.isEmpty()) {
+                    stacks.add(itemStack);
+                } else {
+                    counter[1]++;
+                    com.tacz.guns.GunMod.LOGGER.warn("[tab] {} 构建空物品 stack id={}", key, entry.getKey());
+                }
             }
         });
         return stacks;
@@ -370,17 +381,63 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
     /**
      * 获取在 Tooltip 中渲染的图片
      */
+    /**
+     * 26.4 删掉了 TooltipComponent 的客户端分发注册：
+     * {@code ClientTooltipComponent.create(TooltipComponent)} 是 typeSwitch，只认
+     * {@code BundleTooltip} / {@code ActivePlayersTooltip}，其余一律抛
+     * {@code IllegalArgumentException: Unknown TooltipComponent}。
+     * 自定义 tooltip 图形在这条路上已经不可能实现，先统一关掉；
+     * 需要展示的信息改走 {@code appendHoverText} 的文本行。
+     */
     @Override
-    @Nonnull
-    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
-        if (stack.getItem() instanceof IGun iGun) {
-            Optional<CommonGunIndex> optional = TimelessAPI.getCommonGunIndex(this.getGunId(stack));
-            if (optional.isPresent()) {
-                CommonGunIndex gunIndex = optional.get();
-                Identifier ammoId = gunIndex.getGunData().getAmmoId();
-                return Optional.of(new GunTooltip(stack, iGun, ammoId, gunIndex));
-            }
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context,
+                                net.minecraft.world.item.component.TooltipDisplay display,
+                                java.util.function.Consumer<Component> tooltipOut, net.minecraft.world.item.TooltipFlag flag) {
+        IGun gun = IGun.getIGunOrNull(stack);
+        if (gun == null) {
+            return;
         }
+        Identifier id = gun.getGunId(stack);
+        TimelessAPI.getClientGunIndex(id).ifPresent(index -> {
+            String tooltipKey = index.getTooltipKey();
+            if (tooltipKey != null) {
+                tooltipOut.accept(Component.translatable(tooltipKey).withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+        });
+        TimelessAPI.getCommonGunIndex(id).ifPresent(index -> {
+            com.tacz.guns.resource.pojo.data.gun.GunData gunData = index.getGunData();
+            tooltipOut.accept(Component.translatable("tooltip.tacz.gun.type")
+                    .append(Component.translatable("tacz.type." + index.getType() + ".name")
+                            .withStyle(net.minecraft.ChatFormatting.AQUA)));
+            double damage = com.tacz.guns.util.AttachmentDataUtils.getDamageWithAttachment(stack, gunData);
+            tooltipOut.accept(Component.translatable("tooltip.tacz.gun.damage")
+                    .append(Component.literal(String.format("%.1f", damage)).withStyle(net.minecraft.ChatFormatting.AQUA)));
+            int barrel = (gun.hasBulletInBarrel(stack)
+                    && gunData.getBolt() != com.tacz.guns.resource.pojo.data.gun.Bolt.OPEN_BOLT) ? 1 : 0;
+            int maxAmmo = com.tacz.guns.util.AttachmentDataUtils.getAmmoCountWithAttachment(stack, gunData) + barrel;
+            int current = gun.getCurrentAmmoCount(stack) + barrel;
+            if (gun.useInventoryAmmo(stack)) {
+                tooltipOut.accept(Component.translatable("tooltip.tacz.gun.inventory_mode")
+                        .withStyle(net.minecraft.ChatFormatting.YELLOW));
+            } else {
+                tooltipOut.accept(Component.literal("§7弹药: §b" + current + "/" + maxAmmo));
+            }
+            int level = gun.getLevel(stack);
+            String levelText = level >= gun.getMaxLevel() ? level + " (MAX)" : String.valueOf(level);
+            tooltipOut.accept(Component.translatable("tooltip.tacz.gun.level")
+                    .append(Component.literal(levelText).withStyle(net.minecraft.ChatFormatting.DARK_PURPLE)));
+        });
+        PackInfo packInfo =
+                ClientAssetsManager.INSTANCE.getPackInfo(id);
+        if (packInfo != null) {
+            tooltipOut.accept(Component.translatable(packInfo.getName())
+                    .withStyle(net.minecraft.ChatFormatting.BLUE)
+                    .withStyle(net.minecraft.ChatFormatting.ITALIC));
+        }
+    }
+
+    @Override
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
         return Optional.empty();
     }
 

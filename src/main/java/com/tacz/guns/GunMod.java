@@ -5,6 +5,7 @@ import com.tacz.guns.config.CommonConfig;
 import com.tacz.guns.config.ServerConfig;
 import com.tacz.guns.fabric.config.ModConfigRegistry;
 import com.tacz.guns.init.ModSounds;
+import com.tacz.guns.init.ModParticles;
 import com.tacz.guns.network.NetworkHandler;
 import net.minecraft.resources.Identifier;
 import net.fabricmc.api.EnvType;
@@ -45,11 +46,24 @@ public class GunMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        // 配件属性修饰器必须在任何枪包数据解析之前注册，否则：
+        // AttachmentDataManager.initModifiers 遍历空表 → 配件数据没有任何 modifier；
+        // AttachmentCacheProperty.eval 写入空表 → getCache() 取到 null 直接 NPE。
+        com.tacz.guns.resource.modifier.AttachmentPropertyManager.registerModifier();
         ModConfigRegistry.register(ModConfigRegistry.Type.COMMON, CommonConfig.init());
         ModConfigRegistry.register(ModConfigRegistry.Type.SERVER, ServerConfig.init());
         if (isClient()) {
             ModConfigRegistry.register(ModConfigRegistry.Type.CLIENT, ClientConfig.init());
         }
+        // 配置读取缓存必须等 ForgeConfigAPIPort 真正加载完 TOML 之后再初始化，
+        // 这里只挂生命周期回调；直接初始化会在启动阶段抛 "config is not loaded"。
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(
+                server -> com.tacz.guns.config.util.ConfigCaches.init());
+        // ForgeConfigAPIPort 加载/重载（包括客户端从服务端收到 SYNCED 配置）后刷新读取缓存。
+        fuzs.forgeconfigapiport.fabric.api.v6.ModConfigEvents.loading(MOD_ID).register(
+                config -> com.tacz.guns.config.util.ConfigCaches.reload());
+        fuzs.forgeconfigapiport.fabric.api.v6.ModConfigEvents.reloading(MOD_ID).register(
+                config -> com.tacz.guns.config.util.ConfigCaches.reload());
 
         // ---- 注册器（顺序与 1.20.1 一致：方块先于物品，因为方块物品要引用方块）----
         // 之前这些调用全被注释掉了，导致 tacz:modern_kinetic_gun 之类的注册项根本不存在，
@@ -57,16 +71,29 @@ public class GunMod implements ModInitializer {
         com.tacz.guns.init.ModBlocks.BLOCKS.register();
         com.tacz.guns.init.ModBlocks.TILE_ENTITIES.register();
         com.tacz.guns.init.ModItems.ITEMS.register();
+        // Forge 用 RegisterEvent 通知「物品已全部注册」，Fabric 没有这一步，必须显式调用；
+        // 漏掉它的后果是 GunItemManager 里一把枪都没有，所有枪都构建成 EMPTY ——
+        // 创造栏看起来「一把枪都没有」，日志里却只有一行空列表。
+        com.tacz.guns.init.ModItems.onItemRegister();
         com.tacz.guns.init.ModEntities.ENTITY_TYPES.register();
         com.tacz.guns.init.ModAttributes.ATTRIBUTES.register();
         com.tacz.guns.init.ModCreativeTabs.TABS.register();
         com.tacz.guns.init.ModMenus.register();
         ModSounds.SOUNDS.register();
+        ModParticles.init();
+        com.tacz.guns.init.ModRecipes.register();
+        com.tacz.guns.advancement.TargetHitTrigger.register();
+        com.tacz.guns.advancement.GunRefitTrigger.register();
+        com.tacz.guns.event.AmmoBlockHitEvents.init();
+        com.tacz.guns.event.GunSoundAngerEvent.init();
+        com.tacz.guns.event.PlayerServerEvents.init();
 
 
         com.tacz.guns.fabric.port.StackData.init();
         NetworkHandler.init();
         com.tacz.guns.event.SyncedEntityDataEvents.init();
+        net.fabricmc.fabric.api.loot.v3.LootTableEvents.MODIFY_DROPS.register(
+                (holder, context, drops) -> com.tacz.guns.loot.LootInjectionManager.modifyDrops(holder, context, drops));
         com.tacz.guns.command.PortStatusCommand.register();
 
         // 枪包：作为内置数据包挂载，服务端资源重载时解析成索引与数据。
@@ -79,6 +106,8 @@ public class GunMod implements ModInitializer {
                 net.minecraft.network.chat.Component.literal("TACZ Default Gun Pack"),
                 net.fabricmc.fabric.api.resource.ResourcePackActivationType.ALWAYS_ENABLED);
         com.tacz.guns.resource.CommonAssetsManager.registerFabricListeners();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(
+                server -> com.tacz.guns.debug.CreativeSelfCheck.run());
 
         initialized = true;
         // 启动自检：这几个 id 必须真的进了注册表，否则客户端会表现为「创造栏里没有枪」，

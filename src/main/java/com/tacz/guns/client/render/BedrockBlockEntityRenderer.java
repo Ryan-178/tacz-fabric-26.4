@@ -41,7 +41,8 @@ public class BedrockBlockEntityRenderer<T extends BlockEntity> implements BlockE
         RenderType renderType = RenderTypes.entityCutout(BedrockSpecialRenderer.textureOf(modelId));
         int light = state.lightCoords;
         BedrockRender.submit(collector, poseStack, renderType,
-                (pose, consumer) -> model.renderToBuffer(pose, consumer, light, 0));
+                (pose, consumer) -> model.renderToBuffer(pose, consumer, light,
+                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY));
     }
 
     /** 只需要基类的光照与位置，额外数据由子类按需扩展。 */

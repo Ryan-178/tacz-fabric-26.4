@@ -22,7 +22,9 @@ public final class ClientPacketHandlers {
         if (Minecraft.getInstance().level == null) {
             return;
         }
-        GunMod.LOGGER.debug("[TACZ] 子弹命中方块 {} 方向 {}", message.getBlockPos(), message.getDirection());
+        com.tacz.guns.client.particle.HitBlockEffectHandler.handle(Minecraft.getInstance().level,
+                message.getHitPos(), message.getDirection(), message.getBlockPos(),
+                message.getAmmoId(), message.getGunId(), message.getGunDisplayId(), message.isIncendiary());
     }
 
     /** 对应 1.20.1 {@code ServerMessageLevelUp#onLevelUp} 里被注释掉的 Toast 逻辑。 */
@@ -30,9 +32,9 @@ public final class ClientPacketHandlers {
         if (Minecraft.getInstance().player == null) {
             return;
         }
-        // TODO(玩法层): GunLevelUpToast 落地后在这里弹 Toast；目前与原版注释掉的逻辑等价
         GunMod.LOGGER.debug("[TACZ] 收到枪械升级包 level={} gun={}", level, gun);
-        // 26.4: LocalPlayer#displayClientMessage 改名为 sendOverlayMessage
+        Minecraft.getInstance().gui.toastManager().addToast(
+                new com.tacz.guns.client.gui.toast.GunLevelUpToast(level, gun));
         Minecraft.getInstance().player.sendOverlayMessage(Component.literal("§6[TACZ] 枪械升级 Lv." + level));
     }
 }

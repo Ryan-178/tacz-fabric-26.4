@@ -36,12 +36,10 @@ import com.tacz.guns.fabric.port.IClientItemExtensions;
 
 public class AmmoItem extends Item implements AmmoItemDataAccessor {
     public AmmoItem() {
-        super(ItemProps.of().stacksTo(1));
-    }
-
-    @Override
-    public int getDefaultMaxStackSize() {
-        return 1;
+        // 26.4 的堆叠上限来自 minecraft:max_stack_size 数据组件，物品默认值必须给足，
+        // 否则 /give、配方产物、战利品生成的弹药会退化成「一格一发」。
+        // 具体到每一种弹药的真实上限由 setAmmoId 写入组件（见下）。
+        super(ItemProps.of().stacksTo(64));
     }
 
     /** 按弹药类型取堆叠上限（1.20.1 是在 ItemStack 维度重写的）。 */
@@ -51,6 +49,17 @@ public class AmmoItem extends Item implements AmmoItemDataAccessor {
                     .map(CommonAmmoIndex::getStackSize).orElse(1);
         }
         return 1;
+    }
+
+    @Override
+    public void setAmmoId(ItemStack ammo, Identifier ammoId) {
+        AmmoItemDataAccessor.super.setAmmoId(ammo, ammoId);
+        int stackSize = TimelessAPI.getCommonAmmoIndex(this.getAmmoId(ammo))
+                .map(CommonAmmoIndex::getStackSize)
+                .filter(size -> size > 0)
+                .map(size -> Math.min(size, 64))
+                .orElse(64);
+        ammo.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, stackSize);
     }
 
     @Override
@@ -72,7 +81,11 @@ public class AmmoItem extends Item implements AmmoItemDataAccessor {
         NonNullList<ItemStack> stacks = NonNullList.create();
         TimelessAPI.getAllCommonAmmoIndex().stream().sorted(idNameSort()).forEach(entry -> {
             ItemStack itemStack = AmmoItemBuilder.create().setId(entry.getKey()).build();
-            stacks.add(itemStack);
+            if (!itemStack.isEmpty()) {
+                if (!itemStack.isEmpty()) {
+                    stacks.add(itemStack);
+                }
+            }
         });
         return stacks;
     }

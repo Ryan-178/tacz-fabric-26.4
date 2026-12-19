@@ -20,6 +20,8 @@ public class LocalPlayerDataHolder {
     private final Set<ScheduledFuture<?>> shootFutures = ConcurrentHashMap.newKeySet();
     private static final long AMMO_COUNT_CACHE_MILLIS = 50L;
     private static final long STATE_LOCK_TIMEOUT_MILLIS = 250L;
+    /** 状态锁的硬上限：无论冷却/同步状态如何，超过这个时间一定释放，避免一次异常把操作永久锁死。 */
+    private static final long STATE_LOCK_HARD_TIMEOUT_MILLIS = 3000L;
     private static final Predicate<IGunOperator> TIMED_LOCKED_CONDITION = operator -> false;
     /** 主动卸弹后暂停自动换弹，主动换弹、尝试开火或切枪时解除。 */
     public boolean autoReloadSuppressed = false;
@@ -140,6 +142,14 @@ public class LocalPlayerDataHolder {
         // 如果还没完成上锁，则不能释放状态锁
         // 上锁允许的最大响应时间，毫秒
         long lockTime = GunTime.nowMillis() - lockTimestamp;
+        if (lockTime >= STATE_LOCK_HARD_TIMEOUT_MILLIS) {
+            // 兜底：网络抖动 / 状态不同步导致的死锁不该让玩家彻底不能开火、换弹。
+            com.tacz.guns.GunMod.LOGGER.debug("[TACZ] 状态锁超时强制释放（{} ms）", lockTime);
+            lockedCondition = null;
+            clientStateLock = false;
+            clientReloadStarting = false;
+            return;
+        }
         if (lockTime >= 0 && lockTime < STATE_LOCK_TIMEOUT_MILLIS
                 && lockedCondition != null && !lockedCondition.test(gunOperator)) {
             return;

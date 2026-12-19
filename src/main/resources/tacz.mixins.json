@@ -5,16 +5,27 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "MixinBlockEntityRenderers",
+    "MixinEntityRenderers",
     "MixinItemModels",
     "MixinMenuScreens",
+    "client.MixinHumanoidModel",
+    "client.MixinItemInHandLayer",
+    "client.MixinPlayerItemInHandLayer",
+    "client.MixinLivingEntityRenderer",
+    "client.MixinLivingEntityRenderState",
     "client.MixinLocalPlayerGunOperator",
     "client.MixinMinecraftGunInput",
-    "client.MixinFirstPersonHandsAndItemsRenderer"
+    "client.MixinFirstPersonHandsAndItemsRenderer",
+    "client.MixinCameraGunZoom",
+    "client.MixinMinecraftAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
   },
   "mixins": [
-    "MixinLivingEntityGunOperator"
+    "MixinLivingEntityGunOperator",
+    "MixinPlayerCrawlPose",
+    "MixinPackRepository",
+    "MixinItemStackGunDataCopy"
   ]
 }

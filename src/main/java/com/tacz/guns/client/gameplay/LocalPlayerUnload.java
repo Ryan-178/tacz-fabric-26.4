@@ -63,9 +63,8 @@ public class LocalPlayerUnload {
                 stateMachine.trigger(GunAnimationConstant.INPUT_INSPECT_BREAK_OUT);
             }
         });
-        if (Minecraft.getInstance().gameMode != null) {
-        }
-        // 取消卸载消息不在本轮已注册协议内，见 MIGRATION.md 网络清单
+        NetworkHandler.CHANNEL.sendToServer(
+                new com.tacz.guns.network.message.ClientMessagePlayerUnloadGun(player.getInventory().getSelectedSlot(), gunId));
     }
 
     private void showCannotUnload() {

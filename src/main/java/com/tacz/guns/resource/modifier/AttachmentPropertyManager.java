@@ -54,6 +54,10 @@ public class AttachmentPropertyManager {
         Identifier gunId = iGun.getGunId(gunItem);
         TimelessAPI.getCommonGunIndex(gunId).ifPresent(index -> {
             AttachmentCacheProperty cacheProperty = new AttachmentCacheProperty();
+            // 先按枪本体数据 + 已装配件算出全部缓存值。
+            // 上游这一步藏在 ChangeGunPropertyEvent.internalOnAttachmentPropertyEvent 里，
+            // 移植时漏了 → 缓存表为空，后面 getCache() 必 NPE（切枪直接崩客户端/服务端）。
+            cacheProperty.eval(gunItem, index.getGunData());
             // 发布事件
             AttachmentPropertyEvent event = new AttachmentPropertyEvent(gunItem, cacheProperty);
             TaczEventBus.post(event);

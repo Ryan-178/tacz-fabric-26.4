@@ -1,0 +1,29 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:rods/wooden"
+      },
+      "count": 8
+    },
+    {
+      "item": {
+        "tag": "minecraft:wool"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "type": "custom",
+    "group": "tacz:misc",
+    "item": "minecraft:painting",
+    "components": {
+      "minecraft:painting/variant": "tacz:blood_strike_1",
+      "minecraft:custom_name": {
+        "translate": "item.tacz.painting.blood_strike_1"
+      }
+    },
+    "count": 1
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

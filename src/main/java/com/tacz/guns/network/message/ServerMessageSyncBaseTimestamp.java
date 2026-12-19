@@ -36,7 +36,16 @@ public class ServerMessageSyncBaseTimestamp {
     }
 
     private static void updateBaseTimestamp(long timestamp) {
+        // 1.20.1 把基准时间戳写在 LocalPlayerDataHolder.clientBaseTimestamp 上，
+        // 而 LocalPlayerShoot 发包时减的也是它。之前只写了 ClockSync 的静态字段（移植早期的临时落点），
+        // holder 里一直是 -1 → 客户端发出去的相对时间戳带了 +本机毫秒基数，
+        // 服务端 alpha = now - base - timestamp 每次都远远超窗 → 永远 NETWORK_FAIL、子弹打不出去。
         ClockSync.setClientBaseTimestamp(timestamp);
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null) {
+            com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator.fromLocalPlayer(player)
+                    .getDataHolder().clientBaseTimestamp = timestamp;
+        }
         GunMod.LOGGER.debug("[TACZ] 更新客户端基准时间戳: {}", ClockSync.getClientBaseTimestamp());
     }
 }

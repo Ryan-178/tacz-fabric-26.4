@@ -44,6 +44,7 @@ public final class StackData {
 
     /** 触发类初始化（组件注册发生在 static 块里，必须被显式调到）。 */
     public static void init() {
+        GunDataPredicate.register();
         GunMod.LOGGER.debug("[TACZ] StackData 组件已注册: {}", GUN_DATA);
     }
 

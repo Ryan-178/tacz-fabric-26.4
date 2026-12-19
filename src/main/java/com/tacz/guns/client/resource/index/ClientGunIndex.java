@@ -46,13 +46,17 @@ public class ClientGunIndex {
         return common == null ? "" : common.getType();
     }
 
+    /** 本地化键，来自枪包 index 的 {@code name}（例如 {@code tacz.gun.ak47.name}）。 */
     public String getName() {
-        return id == null ? "" : id.getPath();
+        if (common == null || common.getPojo() == null || common.getPojo().getName() == null) {
+            return id == null ? "" : id.getPath();
+        }
+        return common.getPojo().getName();
     }
 
-    /** 供 tooltip 使用的本地化键；枪包里没有单独字段时退回物品描述键。 */
+    /** 枪包 index 的 {@code tooltip} 字段；没有就返回 null，由调用方决定要不要显示。 */
     public String getTooltipKey() {
-        return "tooltip.tacz." + getName();
+        return common == null || common.getPojo() == null ? null : common.getPojo().getTooltip();
     }
 
     public GunDisplayInstance getDefaultDisplay() {

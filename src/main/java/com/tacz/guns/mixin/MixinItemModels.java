@@ -21,6 +21,11 @@ public abstract class MixinItemModels {
 
     @Inject(method = "bootstrap", at = @At("TAIL"))
     private static void tacz$registerBedrockItemModel(WritableRegistry<MapCodec<? extends ItemModel.Unbaked>> registry, CallbackInfo ci) {
-        Registry.register(registry, Identifier.fromNamespaceAndPath("tacz", "bedrock"), BedrockItemModelUnbaked.CODEC);
+        try {
+            Registry.register(registry, Identifier.fromNamespaceAndPath("tacz", "bedrock"), BedrockItemModelUnbaked.CODEC);
+            com.tacz.guns.GunMod.LOGGER.info("已注册物品模型编码器 tacz:bedrock");
+        } catch (Throwable t) {
+            com.tacz.guns.GunMod.LOGGER.error("注册物品模型编码器 tacz:bedrock 失败", t);
+        }
     }
 }

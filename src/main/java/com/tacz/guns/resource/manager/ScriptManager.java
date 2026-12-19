@@ -97,6 +97,11 @@ public class ScriptManager extends SimplePreparableReloadListener<Map<Identifier
         };
     }
 
+    /** 客户端兜底重载：直接按给定资源管理器重建脚本表（与监听器 prepare/apply 同一套逻辑）。 */
+    public void reloadFrom(ResourceManager resourceManager) {
+        apply(prepare(resourceManager, null), resourceManager, null);
+    }
+
     public LuaTable getScript(Identifier id) {
         return scriptMap.get(id);
     }

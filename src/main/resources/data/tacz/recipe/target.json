@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "#forge:ingots/iron",
+    "R": "minecraft:redstone",
+    "P": "#minecraft:planks"
+  },
+  "pattern": [
+    "III",
+    "IRI",
+    " P "
+  ],
+  "result": {
+    "id": "tacz:target"
+  }
+}

@@ -152,4 +152,12 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
             level.playSound(null, blockPos, ModSounds.TARGET_HIT.get(), SoundSource.BLOCKS, volume, this.level.getRandom().nextFloat() * 0.1F + 0.9F);
         }
     }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder builder) {
+        super.collectImplicitComponents(builder);
+        if (this.name != null) {
+            builder.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, this.name);
+        }
+    }
 }

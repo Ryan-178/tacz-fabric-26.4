@@ -1,6 +1,8 @@
 package com.tacz.guns.item;
 
 import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.client.resource.ClientAssetsManager;
+import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
@@ -61,7 +63,9 @@ public class AttachmentItem extends Item implements AttachmentItemDataAccessor {
             }
             if (type.equals(entry.getValue().getType())) {
                 ItemStack itemStack = AttachmentItemBuilder.create().setId(entry.getKey()).build();
-                stacks.add(itemStack);
+                if (!itemStack.isEmpty()) {
+                    stacks.add(itemStack);
+                }
             }
         });
         return stacks;
@@ -79,9 +83,51 @@ public class AttachmentItem extends Item implements AttachmentItemDataAccessor {
         }
     }
 
+    /**
+     * 26.4 删掉了 TooltipComponent 的客户端分发注册：
+     * {@code ClientTooltipComponent.create(TooltipComponent)} 是 typeSwitch，只认
+     * {@code BundleTooltip} / {@code ActivePlayersTooltip}，其余一律抛
+     * {@code IllegalArgumentException: Unknown TooltipComponent}。
+     * 自定义 tooltip 图形在这条路上已经不可能实现，先统一关掉；
+     * 需要展示的信息改走 {@code appendHoverText} 的文本行。
+     */
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context,
+                                net.minecraft.world.item.component.TooltipDisplay display,
+                                Consumer<Component> tooltipOut, net.minecraft.world.item.TooltipFlag flag) {
+        Identifier id = this.getAttachmentId(stack);
+        AttachmentType type = this.getType(stack);
+        TimelessAPI.getClientAttachmentIndex(id).ifPresent(index -> {
+            String tooltipKey = index.getTooltipKey();
+            if (tooltipKey != null) {
+                for (String line : net.minecraft.client.resources.language.I18n.get(tooltipKey).split("\n")) {
+                    tooltipOut.accept(Component.literal(line).withStyle(net.minecraft.ChatFormatting.GRAY));
+                }
+            }
+            if (type == AttachmentType.SCOPE) {
+                float[] zoom = index.getZoom();
+                if (zoom != null && zoom.length > 0) {
+                    String[] parts = new String[zoom.length];
+                    for (int i = 0; i < zoom.length; i++) {
+                        parts[i] = "x" + zoom[i];
+                    }
+                    tooltipOut.accept(Component.translatable("tooltip.tacz.attachment.zoom", String.join(", ", parts))
+                            .withStyle(net.minecraft.ChatFormatting.GOLD));
+                }
+            }
+        });
+        PackInfo packInfo =
+                ClientAssetsManager.INSTANCE.getPackInfo(id);
+        if (packInfo != null) {
+            tooltipOut.accept(Component.translatable(packInfo.getName())
+                    .withStyle(net.minecraft.ChatFormatting.BLUE)
+                    .withStyle(net.minecraft.ChatFormatting.ITALIC));
+        }
+    }
+
     @Override
     public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
-        return Optional.of(new AttachmentItemTooltip(this.getAttachmentId(stack), this.getType(stack), stack));
+        return Optional.empty();
     }
 
 }

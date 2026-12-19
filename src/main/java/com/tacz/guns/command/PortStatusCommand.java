@@ -22,7 +22,7 @@ public final class PortStatusCommand {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> build() {
-        return Commands.literal("tacz")
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("tacz")
                 .then(Commands.literal("status").executes(context -> {
                     CommandSourceStack source = context.getSource();
                     source.sendSuccess(() -> Component.literal("§6[TACZ] §fFabric 26.4 迁移状态"), false);
@@ -56,6 +56,8 @@ public final class PortStatusCommand {
                     boolean ok = com.tacz.guns.fabric.port.StackDataSelfTest.run(source);
                     return ok ? 1 : 0;
                 }));
+        TaczSubCommands.attach(root);
+        return root;
     }
 
     private PortStatusCommand() {

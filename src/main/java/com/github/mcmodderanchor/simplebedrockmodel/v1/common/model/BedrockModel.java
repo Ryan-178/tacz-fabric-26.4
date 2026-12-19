@@ -34,6 +34,9 @@ public class BedrockModel implements Skeleton, BoneIndexProvider {
      * 模型的 AABB
      */
     protected AABB renderBoundingBox;
+    /** 真实几何包围盒（像素），由 {@link #getGeometryBounds()} 惰性计算。 */
+    @Nullable
+    private AABB geometryBounds;
     /**
      * 模型默认的 Pose
      */
@@ -136,8 +139,87 @@ public class BedrockModel implements Skeleton, BoneIndexProvider {
         return renderBoundingBox;
     }
 
+    /**
+     * 由实际方块几何算出来的包围盒（像素单位，未除以 16）。
+     *
+     * <p>{@code visible_bounds_*} 是作者手写的、通常比模型本身大一圈；
+     * GUI 用它做缩放会让枪缩成一个点。这里遍历骨骼与立方体算出真实占用范围，
+     * 第一次调用时计算并缓存。</p>
+     */
+    @Nullable
+    public AABB getGeometryBounds() {
+        if (geometryBounds == null) {
+            geometryBounds = computeGeometryBounds(root);
+        }
+        return geometryBounds;
+    }
+
+    private static AABB computeGeometryBounds(BedrockBone bone) {
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+        boolean any = false;
+        for (BedrockBone child : bone.getChildren()) {
+            AABB box = computeGeometryBounds(child);
+            if (box != null) {
+                minX = Math.min(minX, (float) box.minX);
+                minY = Math.min(minY, (float) box.minY);
+                minZ = Math.min(minZ, (float) box.minZ);
+                maxX = Math.max(maxX, (float) box.maxX);
+                maxY = Math.max(maxY, (float) box.maxY);
+                maxZ = Math.max(maxZ, (float) box.maxZ);
+                any = true;
+            }
+        }
+        for (BedrockCube cube : bone.cubes) {
+            float x = bone.x + cube.x();
+            float y = bone.y + cube.y();
+            float z = bone.z + cube.z();
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            minZ = Math.min(minZ, z);
+            maxX = Math.max(maxX, x + cube.width());
+            maxY = Math.max(maxY, y + cube.height());
+            maxZ = Math.max(maxZ, z + cube.depth());
+            any = true;
+        }
+        return any ? new AABB(minX, minY, minZ, maxX, maxY, maxZ) : null;
+    }
+
     public HashMap<String, BedrockBone> getBoneMap() {
         return boneMap;
+    }
+
+    @Nullable
+    public BedrockBone getBone(String name) {
+        return boneMap.get(name);
+    }
+
+    /**
+     * 求某个定位骨骼（{@code idle_view} / {@code iron_view} …）的<b>逆变换</b>。
+     *
+     * <p>TACZ 的第一人称不是靠手调 translate/scale 摆出来的：模型里有一个「摄像机骨骼」，
+     * 把它的世界变换求逆再乘到 PoseStack 上，枪就正好落在设计者摆好的机位。
+     * 这里按上游 {@code getPositioningNodeInverse} 的算法逐级累乘：
+     * 从叶子往根走，先乘反向旋转、再乘反向位移；顶层骨骼的 Y 用 {@code 1.5 - y/16}
+     * （模型以脚底为原点，眼睛在 1.5 格高）。</p>
+     */
+    public org.joml.Matrix4f getPositioningNodeInverse(String name, org.joml.Matrix4f dest) {
+        dest.identity();
+        BedrockBone bone = boneMap.get(name);
+        if (bone == null) {
+            return dest;
+        }
+        List<BedrockBone> path = new ArrayList<>();
+        for (BedrockBone b = bone; b != null && b != root; b = b.parent) {
+            path.add(b);
+        }
+        for (BedrockBone b : path) {
+            dest.rotate(b.rotation.conjugate(new Quaternionf()));
+            // 本库渲染骨骼时 Y 不取反（直接 translate(y/16)），所以逆变换也统一用 -y/16；
+            // 上游 TACZ 的 y 轴是反的，那边才需要 1.5 - y/16 的补偿。
+            dest.translate(-b.x / 16.0F, -b.y / 16.0F, -b.z / 16.0F);
+        }
+        return dest;
     }
 
     public ArrayList<BedrockBone> getBoneIndexes() {
@@ -311,10 +393,6 @@ public class BedrockModel implements Skeleton, BoneIndexProvider {
     public int getIndex(String boneName) {
         BedrockBone bone = boneMap.get(boneName);
         return bone == null ? -1 : bone.index;
-    }
-
-    public BedrockBone getBone(String boneName) {
-        return boneMap.get(boneName);
     }
 
     private record BindRotationView(Quaternionfc quaternion, Vector3fc euler) implements RotationView {

@@ -62,6 +62,55 @@ public final class BedrockModelIds {
         return of(stack, fallback, false);
     }
 
+    /**
+     * 物品渲染参数的正式入口：3D 模型优先，没有 3D 模型的配件退回槽位平面图。
+     *
+     * <p>{@code tacz:attachment} 是个抽象物品，130 个配件共用它；没模型的配件如果走
+     * 「注册名同名模型」兜底，会全部落到同一个不存在的 {@code tacz:attachment} 上，
+     * 表现就是创造栏里一片同样的图标。</p>
+     */
+    public static com.tacz.guns.client.render.ItemRenderArg argOf(ItemStack stack, net.minecraft.resources.Identifier fallback) {
+        if (stack == null || stack.isEmpty()) {
+            return new com.tacz.guns.client.render.ItemRenderArg(fallback, null, false, null);
+        }
+        net.minecraft.resources.Identifier flat = null;
+        net.minecraft.resources.Identifier model = null;
+        if (stack.getItem() instanceof com.tacz.guns.api.item.IGun) {
+            com.tacz.guns.client.resource.GunDisplayInstance display =
+                    com.tacz.guns.api.TimelessAPI.getGunDisplay(stack).orElse(null);
+            if (display != null) {
+                model = display.getModel();
+                // 枪的槽位图原始内容是 64x64 里的一条细长枪身，直接画会细到看不见。
+                // 构建期已把每张 slot 图裁到内容框、补成正方形并放大到 64x64 存进 slot_icon，
+                // 这里改用那份居中方形图，图标才像 TACZ 那样饱满。
+                flat = toTextureFile(identifierOf(display.getSlotTexture(), "gun/slot/", "gun/slot_icon/"));
+            }
+        } else if (stack.getItem() instanceof com.tacz.guns.api.item.IAmmo ammo) {
+            net.minecraft.resources.Identifier id = ammo.getAmmoId(stack);
+            model = com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayModel(id);
+            flat = toTextureFile(com.tacz.guns.client.resource.index.ClientIndexManager.getDisplaySlot(id));
+        } else if (stack.getItem() instanceof com.tacz.guns.api.item.IAttachment attachment) {
+            net.minecraft.resources.Identifier id = attachment.getAttachmentId(stack);
+            model = com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayModel(id);
+            flat = toTextureFile(com.tacz.guns.client.resource.index.ClientIndexManager.getDisplaySlot(id));
+            if (flat == null && id != null) {
+                flat = toTextureFile(net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                        id.getNamespace(), "attachment/slot/" + id.getPath()));
+            }
+        } else if (stack.getItem() instanceof net.minecraft.world.item.BlockItem) {
+            net.minecraft.resources.Identifier blockId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+            model = com.tacz.guns.client.resource.index.ClientIndexManager.getDisplayModel(blockId);
+            flat = toTextureFile(com.tacz.guns.client.resource.index.ClientIndexManager.getDisplaySlot(blockId));
+        }
+        if (model == null) {
+            model = ofItem(stack, fallback);
+        }
+        if (flat == null) {
+            flat = toTextureFile(textureOf(stack));
+        }
+        return new com.tacz.guns.client.render.ItemRenderArg(model, flat, false, stack);
+    }
+
     /** display 里写的贴图 id（{@code tacz:gun/uv/ak47}），没有就返回 null。 */
     public static Identifier textureOf(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
@@ -85,6 +134,18 @@ public final class BedrockModelIds {
     }
 
     /** display 的贴图 id 是相对 {@code textures/} 的路径，要补前缀和后缀才是真正的文件。 */
+    /** 把 {@code tacz:gun/slot/ak47} 之类的路径前缀换成另一套目录。 */
+    private static Identifier identifierOf(Identifier id, String fromPrefix, String toPrefix) {
+        if (id == null) {
+            return null;
+        }
+        String path = id.getPath();
+        if (path.startsWith(fromPrefix)) {
+            return Identifier.fromNamespaceAndPath(id.getNamespace(), toPrefix + path.substring(fromPrefix.length()));
+        }
+        return id;
+    }
+
     public static Identifier toTextureFile(Identifier textureId) {
         if (textureId == null) {
             return null;
