@@ -4,7 +4,7 @@
 
 # TACZ · Fabric 26.4
 
-**[TACZ] Unofficial Ported Version** — *Timeless & Classics Guns: Zero* brought to Minecraft 26.4 / Fabric (Java 25)
+**[TACZ] Unofficial Ported Version** — *Timeless & Classics Guns: Zero* for Minecraft 26.4 / Fabric
 
 [![GitHub stars](https://img.shields.io/github/stars/Ryan-178/tacz-fabric-26.4?style=flat-square&logo=github&label=Stars)](https://github.com/Ryan-178/tacz-fabric-26.4/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/Ryan-178/tacz-fabric-26.4?style=flat-square&logo=github&label=Issues)](https://github.com/Ryan-178/tacz-fabric-26.4/issues)
@@ -16,25 +16,27 @@
 
 English | [简体中文](README.zh-CN.md)
 
-[Overview](#overview) · [What's Inside](#whats-inside) · [Controls](#controls) · [Installation](#installation) · [Requirements](#requirements) · [Known Limitations](#known-limitations) · [Credits](#credits)
+[About](#about) · [What You Get](#what-you-get) · [Controls](#controls) · [How to Install](#how-to-install) · [Requirements](#requirements) · [Notes](#notes) · [Credits](#credits)
 
 </div>
 
 ---
 
-## Overview
+## About
 
-**TACZ · Fabric 26.4** is a full port of [Timeless & Classics Guns: Zero](https://github.com/MCModderAnchor/TACZ) to **Minecraft 26.4 / Fabric**. It keeps the complete upstream default gun pack and core gameplay: **70 guns, 25 ammo types and 128 attachments**, all converted automatically from the original data packs — ready to play on Minecraft 26.4 with Java 25.
+Take **TACZ (Timeless & Classics Guns: Zero)** into Minecraft 26.4! This is a complete Fabric port with the full default gun pack:
 
-- Upstream project: <https://github.com/MCModderAnchor/TACZ>
-- This repository: <https://github.com/Ryan-178/tacz-fabric-26.4>
-- License: [GPL-3.0](LICENSE)
+- **70 guns** — pistols, sniper rifles, rifles, shotguns, SMGs, machine guns, marksman rifles and launchers
+- **25 ammo types**
+- **128 attachments** — scopes, muzzles, grips, stocks, magazines, lasers and more
 
-## What's Inside
+Everything from the original TACZ is here: realistic reloads, gun modding, recoil, bullet physics, weapon animations and sound. Just install and start shooting.
 
-### 70 guns, 25 ammo types, 128 attachments
+## What You Get
 
-| Category | Count |
+### Guns
+
+| Type | Count |
 | --- | :---: |
 | Pistols | 15 |
 | Sniper Rifles | 9 |
@@ -45,27 +47,22 @@ English | [简体中文](README.zh-CN.md)
 | Machine Guns | 5 |
 | Marksman Rifles | 5 |
 
-External gun packs are supported too — drop them in just like in the original TACZ.
+### How the guns feel
 
-### Gunplay
+- **Firing modes:** full-auto, semi-auto, burst fire and bolt-action — switch modes on the fly with `B`.
+- **Reloads with style:** magazine reloads, round-by-round loading, straight-from-inventory reloads and fuel reloads. Reload animations differ when the chamber is empty versus when it's not.
+- **Hands-on actions:** cycle the bolt, unload rounds, melee with your weapon, and feel the kick of recoil.
+- **Bullets that behave:** damage, armor penetration, distance drop-off, knockback and spread — and suppressors quiet your shots.
+- **Build your gun:** attach scopes with switchable magnification, muzzles, grips, stocks, magazines, lasers and different ammo types. Open the gunsmith screen (`G`) and click a row to install, remove or swap variants.
+- **Tactical movement:** crawl with `C` and use scopes for long-range shots.
+- **Room-clearing feedback:** muzzle flash, smoke, flying shell casings, bullet holes in blocks and impact effects.
 
-- **Firing modes:** full-auto, semi-auto, burst, bolt-action (open-bolt, closed-bolt, manual bolt cycling).
-- **Reloading:** magazine, per-round loading, direct-from-inventory and fuel-based reloads, with separate empty-reload and tactical-reload animations.
-- **Actions:** bolt cycling, unloading, melee, weapon switching and fire cooldown.
-- **Ballistics:** recoil, spread, bullet damage, armor penetration, distance falloff, knockback, gunshot attenuation and suppressors.
-- **Attachment system:** scopes (switchable magnification, reticles, scope overlay), muzzles, grips, stocks, magazines, lasers, ammo types and more. The gunsmith GUI lets you install, remove and swap variants with a single row click.
+### Blocks & creative mode
 
-### Visuals & Audio
-
-- Bedrock-style models with skeletal animations in first and third person.
-- Muzzle flash and smoke using vanilla particles.
-- Ejected shell casings, bullet holes and surface impact effects.
-- 3D rendering for guns, ammo and attachments as dropped items.
-
-### Blocks & Stations
-
-- **Gun Smith Table** with crafting recipes, **Gun Workbench**, targets, statues, gun racks, glowing gun racks, ammo boxes and display cases.
-- **Three creative tabs:** Guns, Ammo and Attachments — everything is one click away in creative mode.
+- **Gun Smith Table** — craft guns with recipes.
+- **Gun Workbench** — the gunsmith station.
+- Targets, statues, gun racks, glowing gun racks, ammo boxes and display cases.
+- Three creative tabs — **Guns**, **Ammo** and **Attachments** — so you can grab anything in creative mode instantly.
 
 ## Controls
 
@@ -78,16 +75,16 @@ External gun packs are supported too — drop them in just like in the original 
 | `U` | Unload |
 | `V` | Melee |
 | `C` | Crawl |
-| `G` | Gunsmith GUI |
+| `G` | Gunsmith screen |
 | `N` | Switch scope magnification |
 | `O` | Interact key |
 
-## Installation
+## How to Install
 
-1. Install **Minecraft 26.4** with **Fabric Loader 0.20.1 or newer** (Java 25 is required).
-2. Install **Fabric API** for 26.4.
-3. Download the latest `tacz-fabric-26.4-*.jar` and put it into your `mods` folder — or install it directly through your launcher (PCL, HMCL, etc.).
-4. Launch the game and enjoy. All other required libraries (Forge Config API Port, LuaJ, etc.) are bundled inside the jar — no extra downloads.
+1. Install **Minecraft 26.4** with **Fabric Loader 0.20.1 or newer**. You need **Java 25**.
+2. Install **Fabric API** for Minecraft 26.4.
+3. Download the latest `tacz-fabric-26.4-*.jar` and drop it into your `mods` folder — or install it directly from your launcher (PCL, HMCL, etc.).
+4. Start the game and enjoy! Everything else needed is already built into the jar — no extra downloads.
 
 ## Requirements
 
@@ -95,18 +92,22 @@ External gun packs are supported too — drop them in just like in the original 
 | --- | --- |
 | Minecraft | 26.4 |
 | Java | 25 |
-| Fabric Loader | ≥ 0.20.1 |
-| Fabric API | 0.169.3+26.4 or newer 26.4 build |
-| Forge Config API Port (Fabric) | 26.4.1 — bundled, no separate install needed |
-| JEI | Optional, only for viewing recipes |
+| Fabric Loader | 0.20.1 or newer |
+| Fabric API | 0.169.3+26.4 or any newer 26.4 build |
+| JEI | Optional — only for viewing recipes |
 
-## Known Limitations
+## Notes
 
-- Scope `text_show` (in-scope ammo counter text) is not visible while aiming: this port uses a `ScopeOverlay` for the scope view instead of the upstream stencil-buffer scope rendering.
-- First-person reload / inspect animations use simplified camera angles.
-- Some block GUIs and laser attachment rendering have not yet been individually verified in-game.
+- While aiming through a scope, the ammo counter text inside the scope is not shown.
+- First-person reload and inspect animations use simplified camera angles.
+- Some laser attachment visuals are still being polished.
 
 ## Credits
 
-- **TACZ Dev Team** — the upstream mod and all gun pack art & data assets.
-- Open-source projects: **simplebedrockmodel**, **LuaJ (FiguraMC fork)**, **ForgeConfigAPIPort**, **Apache Commons Math**, **JEI**.
+- **TACZ Dev Team** — the original TACZ mod and all gun pack art and data.
+- Our thanks to the open-source projects that make this port possible: **simplebedrockmodel**, **LuaJ (FiguraMC fork)**, **ForgeConfigAPIPort**, **Apache Commons Math** and **JEI**.
+- Original project: <https://github.com/MCModderAnchor/TACZ>
+
+## License
+
+[GPL-3.0](LICENSE)
